@@ -124,6 +124,7 @@ export function GifPicker({ onSelect }) {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setLoading(true);
+      setLoadingMore(false);
       setError('');
       setItems([]);
       setNextPage(null);
@@ -155,6 +156,7 @@ export function GifPicker({ onSelect }) {
 
   const loadMore = async () => {
     if (!hasNext || !nextPage || loadingMore) return;
+    const requestId = requestRef.current;
     setLoadingMore(true);
     setError('');
     try {
@@ -168,6 +170,7 @@ export function GifPicker({ onSelect }) {
       const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error('Could not load more GIFs.');
       const result = await response.json();
+      if (requestId !== requestRef.current) return;
       const rows = Array.isArray(result?.data) ? result.data.filter(item => /^https:\/\//i.test(String(item?.url || ''))) : [];
       setItems(current => {
         const known = new Set(current.map(item => item.id || item.url));
@@ -176,8 +179,8 @@ export function GifPicker({ onSelect }) {
       setHasNext(Boolean(result?.pagination?.has_next));
       setNextPage(result?.pagination?.next_page || null);
     } catch (caught) {
-      setError(caught?.message || 'Could not load more GIFs.');
-    } finally { setLoadingMore(false); }
+      if (requestId === requestRef.current) setError(caught?.message || 'Could not load more GIFs.');
+    } finally { if (requestId === requestRef.current) setLoadingMore(false); }
   };
 
   return <div className="gif-picker-panel" role="dialog" aria-label="GIF and sticker picker">
@@ -190,9 +193,13 @@ export function GifPicker({ onSelect }) {
     {!loading && error && <div className="gif-picker-status error">{error}</div>}
     {!loading && !error && !items.length && <div className="gif-picker-status">No results found. Try another search.</div>}
     <div className="gif-picker-grid">{items.map(item => {
-      const preview = item.animated_preview?.url || item.preview_url || item.url;
+      const animatedPreview = item.animated_preview;
+      const isVideoPreview = /^video\/(mp4|webm)$/i.test(String(animatedPreview?.mime_type || ''));
+      const preview = animatedPreview?.url || item.preview_url || item.url;
       return <button type="button" className="gif-picker-result" key={item.id || item.url} title={item.title || 'Send GIF'} onClick={() => onSelect?.(item)}>
-        <img src={preview} alt={item.title || 'GIF'} loading="lazy" decoding="async"/>
+        {isVideoPreview
+          ? <video src={preview} muted autoPlay loop playsInline preload="metadata"/>
+          : <img src={preview} alt={item.title || 'GIF'} loading="lazy" decoding="async" onError={event => { if (event.currentTarget.src !== item.url) event.currentTarget.src = item.url; }}/>}
         <span>Send</span>
       </button>;
     })}</div>
