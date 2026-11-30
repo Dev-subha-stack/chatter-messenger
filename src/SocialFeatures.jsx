@@ -315,7 +315,7 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
     <div className="post-comment-thread" key={comment.id}>
       <div className="post-comment-row">
         <SmallAvatar profile={comment.author}/>
-        <div className="post-comment-copy"><b>{comment.author?.display_name || 'Chatter member'}</b><p>{renderRichContent(comment.content, customEmojis)}</p><small>{new Date(comment.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small><div className="post-comment-actions-inline"><button type="button" className={`comment-like-button ${commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'liked' : ''}`} onClick={() => toggleCommentLike(comment)} aria-pressed={commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId)} aria-label={commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'Unlike comment' : 'Like comment'}><Heart size={13} fill={commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'currentColor' : 'none'}/><span>{commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'Liked' : 'Like'}</span><b>{commentLikes.filter(row => row.comment_id === comment.id).length}</b></button><button type="button" className="comment-reply-button" onClick={() => { setReplyTo(comment); setShowComments(true); }}><CornerDownRight size={13}/> Reply</button></div></div>
+        <div className="post-comment-copy"><b>{comment.author?.display_name || 'Chatter member'}</b>{comment.content && <p>{renderRichContent(comment.content, customEmojis)}</p>}{comment.media_url && <button type="button" className="post-comment-gif media-open-button" onClick={() => onOpenMedia?.({src:comment.media_url,type:'image',name:comment.media_name || 'Comment GIF'})}><img src={comment.media_url} alt={comment.media_name || 'Animated GIF comment'} loading="lazy"/></button>}<small>{new Date(comment.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small><div className="post-comment-actions-inline"><button type="button" className={`comment-like-button ${commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'liked' : ''}`} onClick={() => toggleCommentLike(comment)} aria-pressed={commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId)} aria-label={commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'Unlike comment' : 'Like comment'}><Heart size={13} fill={commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'currentColor' : 'none'}/><span>{commentLikes.some(row => row.comment_id === comment.id && row.user_id === currentUserId) ? 'Liked' : 'Like'}</span><b>{commentLikes.filter(row => row.comment_id === comment.id).length}</b></button><button type="button" className="comment-reply-button" onClick={() => { setReplyTo(comment); setShowComments(true); }}><CornerDownRight size={13}/> Reply</button></div></div>
       </div>
       {renderThread(comment.id)}
     </div>
@@ -344,10 +344,16 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
       {replyTo && <div className="replying-strip"><span>Replying to {replyTo.author?.display_name || 'a comment'}</span><button type="button" onClick={() => setReplyTo(null)}><X size={14}/></button></div>}
       <form className="post-comment-form" onSubmit={publishComment}>
         <textarea value={draft} onChange={event => updateDraft(event.target.value)} rows={2} maxLength={1000} placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'}/>
+        {commentGifPreview && <div className="comment-gif-preview"><img src={commentGifPreview} alt="GIF preview"/><span>{commentGif?.name}</span><button type="button" onClick={() => { URL.revokeObjectURL(commentGifPreview); setCommentGifPreview(''); setCommentGif(null); if (commentGifRef.current) commentGifRef.current.value = ''; }}><X size={14}/></button></div>}
         {mentionedUsers.length > 0 && <div className="mention-suggestions">{mentionedUsers.map(person => <button type="button" key={person.id} onClick={() => selectMention(person)}>@{person.username} <small>{person.display_name}</small></button>)}</div>}
+        <input ref={commentGifRef} type="file" hidden accept="image/gif,.gif" onChange={event => { chooseCommentGif(event.target.files?.[0]); event.target.value = ''; }}/>
         <div className="post-comment-actions">
-          <div className="emoji-inline"><button type="button" className="comment-emoji-toggle" onClick={() => setEmojiOpen(value => !value)}><Smile size={16}/></button>{emojiOpen && <EmojiPicker customEmojis={customEmojis} onSelect={addEmoji}/>}</div>
-          <button type="submit" className="primary-button" disabled={!draft.trim() || busy}>{busy ? 'Sending…' : 'Comment'} <Send size={14}/></button>
+          <div className="post-comment-tools">
+            <div className="emoji-inline"><button type="button" className="comment-emoji-toggle" title="Emoji" onClick={() => { setEmojiOpen(value => !value); setStickerOpen(false); }}><Smile size={16}/></button>{emojiOpen && <EmojiPicker customEmojis={customEmojis} onSelect={addEmoji}/>}</div>
+            <div className="emoji-inline"><button type="button" className="comment-emoji-toggle" title="Stickers" aria-pressed={stickerOpen} onClick={() => { setStickerOpen(value => !value); setEmojiOpen(false); }}><Sticker size={16}/></button>{stickerOpen && <StickerPicker customEmojis={customEmojis} onSelect={addSticker}/>}</div>
+            <button type="button" className="comment-emoji-toggle" title="Attach GIF" onClick={() => commentGifRef.current?.click()}><Film size={16}/></button>
+          </div>
+          <button type="submit" className="primary-button" disabled={(!draft.trim() && !commentGif) || busy}>{busy ? 'Sending…' : 'Comment'} <Send size={14}/></button>
         </div>
       </form>
       {error && <p className="form-error">{error}</p>}
@@ -384,7 +390,7 @@ export function EmojiSettings({ currentUserId, customEmojis = [], onChange }) {
     let imagePath = null;
     try {
       if (imageFile) {
-        const compressed = await compressMediaFile(imageFile, { maxDimension: 128, quality: .86, targetBytes: 420 * 1024 });
+        const compressed = imageFile.type === 'image/gif' ? { file: imageFile } : await compressMediaFile(imageFile, { maxDimension: 128, quality: .86, targetBytes: 420 * 1024 });
         const chosen = compressed.file;
         if (chosen.size > 512 * 1024) throw new Error('Emoji images must be 512 KB or smaller after compression.');
         const ext = (chosen.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
@@ -420,7 +426,7 @@ export function EmojiSettings({ currentUserId, customEmojis = [], onChange }) {
     onChange(current => current.filter(row => row.id !== item.id));
   };
   return <div className="custom-emoji-settings">
-    <div className="appearance-card-title"><Smile size={17}/><div><b>Custom emojis</b><small>Upload personal emoji images for chats and comments. Everyone can see them.</small></div></div>
+    <div className="appearance-card-title"><Smile size={17}/><div><b>Custom emojis</b><small>Upload emoji images or animated GIF stickers for chats and comments. Everyone can see them.</small></div></div>
     <form className="custom-emoji-form" onSubmit={addEmoji}>
       <input value={shortcode} onChange={event => setShortcode(event.target.value)} placeholder="name e.g. sloptube" maxLength={24}/>
       <input value={emoji} onChange={event => setEmoji(event.target.value)} placeholder="Fallback emoji (optional with image)" maxLength={12}/>
