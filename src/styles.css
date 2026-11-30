@@ -1932,3 +1932,193 @@ html, body, * {
   .inline-sticker { width: 66px; height: 66px; }
   .inline-sticker img { width: 58px; height: 58px; }
 }
+
+
+/* In-app GIF and sticker search picker (GifSnap). */
+.gif-picker-panel {
+  position: absolute;
+  z-index: 45;
+  width: min(360px, calc(100vw - 26px));
+  max-height: min(440px, 64dvh);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #13252b;
+  color: #edf4f1;
+  box-shadow: 0 18px 55px #0009;
+  text-align: left;
+}
+.composer > .gif-picker-panel {
+  right: 86px;
+  bottom: 84px;
+}
+.emoji-inline .gif-picker-panel {
+  left: 0;
+  bottom: 39px;
+}
+.gif-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #cce9dd;
+  font-size: 10px;
+  font-weight: 700;
+}
+.gif-picker-header > span {
+  color: #8da79c;
+  font-size: 9px;
+  font-weight: 500;
+}
+.gif-picker-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid rgba(190,218,215,.08);
+  border-radius: 9px;
+  background: rgba(0,0,0,.15);
+}
+.gif-picker-tabs button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8fa49a;
+  font-size: 9px;
+  font-weight: 700;
+}
+.gif-picker-tabs button.active {
+  background: rgba(143,222,198,.14);
+  color: #b8efdc;
+}
+.gif-picker-search {
+  height: 35px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: #0c1a1f;
+  color: #91a79d;
+}
+.gif-picker-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #edf4f1;
+  font: inherit;
+  font-size: 10px;
+}
+.gif-picker-search input::placeholder { color: #768d83; }
+.gif-picker-grid {
+  min-height: 45px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  overflow: auto;
+  padding: 1px 1px 3px;
+}
+.gif-picker-result {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1.28;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(190,218,215,.10);
+  border-radius: 9px;
+  background: #0a151a;
+}
+.gif-picker-result img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gif-picker-result > span {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(5,15,17,.8);
+  color: #e7f5ee;
+  font-size: 8px;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity .15s ease;
+}
+.gif-picker-result:hover > span,
+.gif-picker-result:focus-visible > span { opacity: 1; }
+.gif-picker-status {
+  padding: 22px 8px;
+  color: #91a79d;
+  font-size: 10px;
+  text-align: center;
+}
+.gif-picker-status.error { color: #e7a2a2; }
+.gif-picker-more {
+  flex: none;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid rgba(143,222,198,.20);
+  border-radius: 8px;
+  background: rgba(143,222,198,.08);
+  color: #b8efdc;
+  font-size: 9px;
+  font-weight: 700;
+}
+.gif-picker-more:disabled { opacity: .55; }
+.gif-picker-attribution {
+  flex: none;
+  padding-top: 4px;
+  border-top: 1px solid rgba(190,218,215,.08);
+  color: #80968c;
+  font-size: 8px;
+  text-align: right;
+}
+.gif-picker-attribution a {
+  color: #a9ddc8;
+  text-decoration: none;
+  font-weight: 700;
+}
+.gif-picker-attribution a:hover { text-decoration: underline; }
+.inline-custom-emoji-text {
+  display: inline-block;
+  margin: 0 .04em;
+  font-size: 1.35em;
+  line-height: 1;
+  vertical-align: -.18em;
+}
+.inline-sticker-image {
+  display: inline-block;
+  width: 66px;
+  height: 66px;
+  margin: 3px 2px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.light-mode .gif-picker-panel {
+  border-color: #d9e6df;
+  background: #f9fcfa;
+  color: #20382f;
+}
+.light-mode .gif-picker-tabs { background: #edf4ef; }
+.light-mode .gif-picker-tabs button { color: #6e8579; }
+.light-mode .gif-picker-tabs button.active { color: #246b51; }
+.light-mode .gif-picker-search { background: #fff; }
+.light-mode .gif-picker-search input { color: #20382f; }
+.light-mode .gif-picker-attribution { border-color: #e1ebe5; }
+@media (max-width: 560px) {
+  .gif-picker-panel { width: min(330px, calc(100vw - 20px)); }
+  .composer > .gif-picker-panel { right: 8px; }
+  .gif-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+}
