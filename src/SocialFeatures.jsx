@@ -281,6 +281,7 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
   const [replyTo, setReplyTo] = useState(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
   const [commentGif, setCommentGif] = useState(null);
   const [commentGifPreview, setCommentGifPreview] = useState('');
   const [busy, setBusy] = useState(false);
@@ -297,6 +298,7 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
     if (!commentResult.error) {
       const nextComments = await Promise.all((commentResult.data || []).map(async comment => {
         if (!comment.media_path) return comment;
+        if (/^https:\/\//i.test(String(comment.media_path))) return { ...comment, media_url: comment.media_path };
         const { data: signed } = await supabase.storage.from('post-media').createSignedUrl(comment.media_path, 3600);
         return { ...comment, media_url: signed?.signedUrl || null };
       }));
@@ -346,13 +348,12 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
     if (result.error) { setError(result.error.message); return; }
     setReposts(rows => reposted ? rows.filter(row => row.user_id !== currentUserId) : [...rows, { user_id: currentUserId }]);
   };
-  const chooseCommentGif = file => {
-    if (!file) return;
-    if (file.type !== 'image/gif' && !/\.gif$/i.test(file.name || '')) { setError('Choose an animated GIF file.'); return; }
-    if (file.size > 5 * 1024 * 1024) { setError('GIF comments must be 5 MB or smaller.'); return; }
-    if (commentGifPreview) URL.revokeObjectURL(commentGifPreview);
-    setCommentGif(file);
-    setCommentGifPreview(URL.createObjectURL(file));
+  const chooseCommentGif = gif => {
+    const url = String(gif?.url || '').trim();
+    if (!/^https:\/\//i.test(url)) { setError('That GIF link is not valid.'); return; }
+    setCommentGif(gif);
+    setCommentGifPreview(gif.animated_preview?.url || gif.preview_url || url);
+    setGifOpen(false);
     setError('');
   };
   const addSticker = sticker => { setDraft(value => value + sticker); setStickerOpen(false); };
@@ -361,28 +362,19 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
     const content = draft.trim();
     if ((!content && !commentGif) || busy) return;
     setBusy(true); setError('');
-    let mediaPath = null;
     try {
-      if (commentGif) {
-        const ext = (commentGif.name.split('.').pop() || 'gif').toLowerCase();
-        mediaPath = currentUserId + '/comments/' + Date.now() + '-' + crypto.randomUUID() + '.' + ext;
-        const { error: uploadError } = await supabase.storage.from('post-media').upload(mediaPath, commentGif, {
-          contentType: 'image/gif', cacheControl: '3600', upsert: false,
-        });
-        if (uploadError) throw uploadError;
-      }
+      const mediaPath = commentGif?.url || null;
+      const mediaType = commentGif
+        ? (commentGif.animated_preview?.mime_type?.startsWith('image/') ? commentGif.animated_preview.mime_type : (/\.webp(\?|$)/i.test(mediaPath) ? 'image/webp' : 'image/gif'))
+        : null;
       const { data: createdComment, error: insertError } = await supabase.from('post_comments').insert({
         post_id: post.id, user_id: currentUserId, parent_id: replyTo?.id || null,
         content, mentions: mentionIds(content, profiles, currentUserId),
-        media_path: mediaPath, media_type: commentGif ? 'image/gif' : null,
-        media_name: commentGif?.name || null, media_size: commentGif?.size || null,
+        media_path: mediaPath, media_type: mediaType,
+        media_name: commentGif?.title || 'GIF', media_size: commentGif?.animated_preview?.byte_size || null,
       }).select('id,post_id,user_id,parent_id,content,mentions,media_path,media_type,media_name,media_size,created_at,author:profiles!post_comments_user_id_fkey(id,display_name,username,avatar_url,username_color)').single();
       if (insertError) throw insertError;
-      let newComment = createdComment;
-      if (mediaPath) {
-        const { data: signed } = await supabase.storage.from('post-media').createSignedUrl(mediaPath, 3600);
-        newComment = { ...newComment, media_url: signed?.signedUrl || null };
-      }
+      const newComment = { ...createdComment, media_url: mediaPath };
       setComments(rows => [...rows, newComment]);
       if (newComment.mentions?.length) {
         const { data: mentionNotices, error: pingError } = await supabase.from('chatter_notifications').insert(newComment.mentions.map(recipient_user_id => ({
@@ -397,12 +389,8 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
             .catch(error => console.warn('Comment mention push request failed:', error));
         });
       }
-      setDraft(''); setReplyTo(null); setCommentGif(null);
-      if (commentGifPreview) URL.revokeObjectURL(commentGifPreview);
-      setCommentGifPreview('');
-      if (commentGifRef.current) commentGifRef.current.value = '';
+      setDraft(''); setReplyTo(null); setCommentGif(null); setCommentGifPreview(''); setGifOpen(false);
     } catch (caught) {
-      if (mediaPath) await supabase.storage.from('post-media').remove([mediaPath]);
       setError(caught?.message || 'Could not publish this comment.');
     } finally { setBusy(false); }
   };
@@ -446,14 +434,13 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
       {replyTo && <div className="replying-strip"><span>Replying to {replyTo.author?.display_name || 'a comment'}</span><button type="button" onClick={() => setReplyTo(null)}><X size={14}/></button></div>}
       <form className="post-comment-form" onSubmit={publishComment}>
         <textarea value={draft} onChange={event => updateDraft(event.target.value)} rows={2} maxLength={1000} placeholder={replyTo ? 'Write a reply…' : 'Write a comment…'}/>
-        {commentGifPreview && <div className="comment-gif-preview"><img src={commentGifPreview} alt="GIF preview"/><span>{commentGif?.name}</span><button type="button" onClick={() => { URL.revokeObjectURL(commentGifPreview); setCommentGifPreview(''); setCommentGif(null); if (commentGifRef.current) commentGifRef.current.value = ''; }}><X size={14}/></button></div>}
+        {commentGifPreview && <div className="comment-gif-preview"><img src={commentGifPreview} alt="GIF preview"/><span>{commentGif?.title || 'Selected GIF'}</span><button type="button" onClick={() => { setCommentGifPreview(''); setCommentGif(null); }}><X size={14}/></button></div>}
         {mentionedUsers.length > 0 && <div className="mention-suggestions">{mentionedUsers.map(person => <button type="button" key={person.id} onClick={() => selectMention(person)}>@{person.username} <small>{person.display_name}</small></button>)}</div>}
-        <input ref={commentGifRef} type="file" hidden accept="image/gif,.gif" onChange={event => { chooseCommentGif(event.target.files?.[0]); event.target.value = ''; }}/>
         <div className="post-comment-actions">
           <div className="post-comment-tools">
             <div className="emoji-inline"><button type="button" className="comment-emoji-toggle" title="Emoji" onClick={() => { setEmojiOpen(value => !value); setStickerOpen(false); }}><Smile size={16}/></button>{emojiOpen && <EmojiPicker customEmojis={customEmojis} onSelect={addEmoji}/>}</div>
             <div className="emoji-inline"><button type="button" className="comment-emoji-toggle" title="Stickers" aria-pressed={stickerOpen} onClick={() => { setStickerOpen(value => !value); setEmojiOpen(false); }}><Sticker size={16}/></button>{stickerOpen && <StickerPicker customEmojis={customEmojis} onSelect={addSticker}/>}</div>
-            <button type="button" className="comment-emoji-toggle" title="Attach GIF" onClick={() => commentGifRef.current?.click()}><Film size={16}/></button>
+            <div className="emoji-inline"><button type="button" className="comment-emoji-toggle" title="Find a GIF" aria-pressed={gifOpen} onClick={() => { setGifOpen(value => !value); setEmojiOpen(false); setStickerOpen(false); }}><Film size={16}/></button>{gifOpen && <GifPicker onSelect={chooseCommentGif}/>}</div>
           </div>
           <button type="submit" className="primary-button" disabled={(!draft.trim() && !commentGif) || busy}>{busy ? 'Sending…' : 'Comment'} <Send size={14}/></button>
         </div>
