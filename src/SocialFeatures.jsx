@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Heart, Repeat2, MessageCircle, CornerDownRight, Send, Smile, Trash2, X, Bell, ImagePlus, Search, Plus, Check, BarChart3, Volume2, BellRing } from 'lucide-react';
+import { Heart, Repeat2, MessageCircle, CornerDownRight, Send, Smile, Trash2, X, Bell, ImagePlus, Search, Plus, Check, BarChart3, Volume2, BellRing, Film, Sticker } from 'lucide-react';
 import { supabase } from './supabase';
 import { compressMediaFile } from './mediaCompressor';
 import InlineVideoPlayer from './InlineVideoPlayer';
@@ -18,10 +18,31 @@ const mentionIds = (text, profiles, currentUserId) => {
   const handles = [...String(text || '').matchAll(/@([a-z0-9_]+)/gi)].map(match => match[1].toLowerCase());
   return Object.values(profiles || {}).filter(person => person.id !== currentUserId && handles.includes(String(person.username || '').toLowerCase())).map(person => person.id);
 };
+const STICKER_PACK = [
+  { id: 'love', label: 'Love', emoji: '🥰' }, { id: 'heart', label: 'Big heart', emoji: '💖' },
+  { id: 'laugh', label: 'LOL', emoji: '😂' }, { id: 'cry', label: 'Crying', emoji: '😭' },
+  { id: 'wow', label: 'Wow', emoji: '🤯' }, { id: 'cool', label: 'Cool', emoji: '😎' },
+  { id: 'fire', label: 'Fire', emoji: '🔥' }, { id: 'party', label: 'Party', emoji: '🎉' },
+  { id: 'cute', label: 'Cute', emoji: '🐱' }, { id: 'panda', label: 'Panda', emoji: '🐼' },
+  { id: 'frog', label: 'Frog', emoji: '🐸' }, { id: 'rocket', label: 'Rocket', emoji: '🚀' },
+  { id: 'thumbs-up', label: 'Nice', emoji: '👍' }, { id: 'thanks', label: 'Thanks', emoji: '🙏' },
+  { id: 'sleep', label: 'Sleepy', emoji: '😴' }, { id: 'sparkles', label: 'Sparkles', emoji: '✨' },
+];
+const STICKER_BY_ID = new Map(STICKER_PACK.map(item => [item.id, item]));
+
 export function renderRichContent(text, customEmojis = []) {
   const emojiByCode = new Map((customEmojis || []).map(item => [String(item.shortcode || '').toLowerCase(), item]));
-  return String(text || '').split(/(@[a-z0-9_]+|:[a-z0-9_]{2,24}:)/gi).map((part, index) => {
+  return String(text || '').split(/(@[a-z0-9_]+|:[a-z0-9_]{2,24}:|\[\[sticker:[a-z0-9_]{2,24}\]\])/gi).map((part, index) => {
     if (/^@[a-z0-9_]+$/i.test(part)) return <span className="mention-token" key={index}>{part}</span>;
+    const stickerMatch = part.match(/^\[\[sticker:([a-z0-9_]{2,24})\]\]$/i);
+    if (stickerMatch) {
+      const code = stickerMatch[1].toLowerCase();
+      const custom = emojiByCode.get(code);
+      const sticker = STICKER_BY_ID.get(code);
+      if (custom?.image_url) return <span className="inline-sticker" key={index}><img src={custom.image_url} alt={custom.shortcode || 'Sticker'} loading="lazy"/></span>;
+      if (sticker) return <span className="inline-sticker" key={index} role="img" aria-label={sticker.label}><span>{sticker.emoji}</span></span>;
+      return part;
+    }
     const match = part.match(/^:([a-z0-9_]{2,24}):$/i);
     if (!match) return part;
     const item = emojiByCode.get(match[1].toLowerCase());
@@ -60,6 +81,21 @@ export function EmojiPicker({ customEmojis = [], onSelect }) {
     <div className="emoji-picker-grid">{filtered.map((emoji, index) => <button type="button" key={`${emoji}-${index}`} title={emoji} onClick={() => onSelect?.(emoji)}>{emoji}</button>)}</div>
     {visibleCustom.length > 0 && <><div className="emoji-picker-section-label">Custom emojis</div><div className="emoji-picker-grid custom">{visibleCustom.map(item => <button type="button" key={item.id} title={`:${item.shortcode}:`} onClick={() => onSelect?.(`:${item.shortcode}:`)}>{item.image_url ? <img src={item.image_url} alt={item.shortcode}/> : item.emoji}</button>)}</div></>}
     {query && filtered.length === 0 && visibleCustom.length === 0 && <p className="emoji-picker-empty">No matching emoji found.</p>}
+  </div>;
+}
+
+export function StickerPicker({ customEmojis = [], onSelect }) {
+  const imageStickers = (customEmojis || []).filter(item => item.image_url);
+  return <div className="sticker-picker-panel" role="dialog" aria-label="Sticker picker">
+    <div className="sticker-picker-heading"><Sticker size={15}/><span>Stickers</span><small>Tap to send</small></div>
+    <div className="sticker-picker-grid">
+      {STICKER_PACK.map(item => <button type="button" key={item.id} title={item.label} onClick={() => onSelect?.('[[sticker:' + item.id + ']]')}><span>{item.emoji}</span><small>{item.label}</small></button>)}
+    </div>
+    {imageStickers.length > 0 && <>
+      <div className="emoji-picker-section-label">Your custom stickers</div>
+      <div className="sticker-picker-grid custom">{imageStickers.map(item => <button type="button" key={item.id} title={item.shortcode} onClick={() => onSelect?.('[[sticker:' + item.shortcode + ']]')}><img src={item.image_url} alt={item.shortcode} loading="lazy"/><small>:{item.shortcode}:</small></button>)}</div>
+    </>}
+    <p className="sticker-picker-hint">Animated image stickers can be added in Custom emojis settings by uploading a GIF.</p>
   </div>;
 }
 
