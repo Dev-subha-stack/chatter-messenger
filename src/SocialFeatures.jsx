@@ -31,28 +31,36 @@ const STICKER_PACK = [
 const STICKER_BY_ID = new Map(STICKER_PACK.map(item => [item.id, item]));
 
 export function renderRichContent(text, customEmojis = []) {
-  const emojiByCode = new Map((customEmojis || []).map(item => [String(item.shortcode || '').toLowerCase(), item]));
-  return String(text || '').split(/(@[a-z0-9_]+|:[a-z0-9_]{2,24}:|\[\[sticker:[a-z0-9_]{2,24}\]\])/gi).map((part, index) => {
-    if (/^@[a-z0-9_]+$/i.test(part)) return <span className="mention-token" key={index}>{part}</span>;
-    const stickerMatch = part.match(/^\[\[sticker:([a-z0-9_]{2,24})\]\]$/i);
-    if (stickerMatch) {
-      const code = stickerMatch[1].toLowerCase();
+  const emojiByCode = new Map((customEmojis || []).map(item => [String(item.shortcode || '').trim().replace(/^:/, '').replace(/:$/, '').toLowerCase(), item]));
+  const value = String(text || '');
+  const tokenPattern = /@([a-z0-9_]+)|\[\[sticker:([a-z0-9_]{2,24})\]\]|:([a-z0-9_]{2,24}):/gi;
+  const output = [];
+  let cursor = 0;
+  let match;
+  while ((match = tokenPattern.exec(value)) !== null) {
+    if (match.index > cursor) output.push(value.slice(cursor, match.index));
+    if (match[1]) {
+      output.push(<span className="mention-token" key={match.index}>@{match[1]}</span>);
+    } else {
+      const isSticker = Boolean(match[2]);
+      const code = String(match[2] || match[3] || '').toLowerCase();
       const custom = emojiByCode.get(code);
-      const sticker = STICKER_BY_ID.get(code);
-      if (custom?.image_url) return <span className="inline-sticker" key={index}><img src={custom.image_url} alt={custom.shortcode || 'Sticker'} loading="lazy"/></span>;
-      if (sticker) return <span className="inline-sticker" key={index} role="img" aria-label={sticker.label}><span>{sticker.emoji}</span></span>;
-      return part;
+      const sticker = isSticker ? STICKER_BY_ID.get(code) : null;
+      if (custom?.image_url) {
+        output.push(<img className={isSticker ? 'inline-sticker-image' : 'inline-custom-emoji'} key={match.index} src={custom.image_url} alt={custom.shortcode || code} title={':' + code + ':'} loading="lazy"/>);
+      } else if (custom?.emoji) {
+        output.push(<span className={isSticker ? 'inline-sticker' : 'inline-custom-emoji-text'} key={match.index} role="img" aria-label={custom.shortcode || code}>{isSticker ? <span>{custom.emoji}</span> : custom.emoji}</span>);
+      } else if (sticker) {
+        output.push(<span className="inline-sticker" key={match.index} role="img" aria-label={sticker.label}><span>{sticker.emoji}</span></span>);
+      } else {
+        output.push(match[0]);
+      }
     }
-    const match = part.match(/^:([a-z0-9_]{2,24}):$/i);
-    if (!match) return part;
-    const item = emojiByCode.get(match[1].toLowerCase());
-    if (!item) return part;
-    return item.image_url
-      ? <img className="inline-custom-emoji" key={index} src={item.image_url} alt={part} title={part} loading="lazy"/>
-      : (item.emoji || part);
-  });
+    cursor = tokenPattern.lastIndex;
+  }
+  if (cursor < value.length) output.push(value.slice(cursor));
+  return output.length ? output : value;
 }
-
 const EMOJI_SEARCH_NAMES = {
   '😀':'grinning smile happy', '😃':'grin happy smile', '😄':'smile eyes happy', '😁':'beaming grin', '😆':'laughing squint', '😅':'sweat laugh', '😂':'laugh tears joy', '🙂':'smile slightly happy', '😉':'wink', '😊':'blush smile', '🥰':'love hearts face', '😍':'heart eyes love', '🤩':'star struck excited', '😘':'kiss', '🥲':'happy tears', '😋':'yum tasty', '😛':'tongue', '🤪':'zany silly', '🤗':'hug', '🤔':'thinking', '😐':'neutral', '🙄':'eye roll', '😏':'smirk', '😔':'sad', '😭':'cry sob tears', '😴':'sleep tired', '🤯':'mind blown', '🥳':'party celebration', '😎':'cool sunglasses', '🤓':'nerd glasses', '👍':'thumbs up like approve', '👎':'thumbs down dislike', '👏':'clap applause', '🙌':'hooray hands', '🫶':'heart hands', '🙏':'please thanks pray', '💪':'strong muscle', '❤️':'red heart love', '💔':'broken heart', '💕':'two hearts', '🔥':'fire hot', '✨':'sparkles shine', '⭐':'star', '⚡':'lightning', '🎉':'party popper celebration', '🎊':'confetti', '🎈':'balloon', '💯':'hundred perfect', '✅':'check mark done', '❌':'cross no', '💀':'skull', '🤡':'clown', '💩':'poop', '👻':'ghost', '🤖':'robot', '🎮':'video game', '🍕':'pizza', '🍔':'burger hamburger', '🍟':'fries', '🍎':'apple', '🍌':'banana', '🍉':'watermelon', '☕':'coffee', '🧋':'bubble tea', '🚀':'rocket', '🚗':'car', '✈️':'airplane', '🌈':'rainbow', '☀️':'sun', '🌙':'moon', '🐱':'cat', '🐶':'dog', '🦊':'fox', '🐼':'panda', '🦄':'unicorn', '🐸':'frog', '🦋':'butterfly', '🌹':'rose', '💐':'flowers', '🎂':'birthday cake', '🎁':'gift present', '💻':'laptop computer', '📱':'phone mobile'
 };
@@ -96,6 +104,100 @@ export function StickerPicker({ customEmojis = [], onSelect }) {
       <div className="sticker-picker-grid custom">{imageStickers.map(item => <button type="button" key={item.id} title={item.shortcode} onClick={() => onSelect?.('[[sticker:' + item.shortcode + ']]')}><img src={item.image_url} alt={item.shortcode} loading="lazy"/><small>:{item.shortcode}:</small></button>)}</div>
     </>}
     <p className="sticker-picker-hint">Animated image stickers can be added in Custom emojis settings by uploading a GIF.</p>
+  </div>;
+}
+
+export function GifPicker({ onSelect }) {
+  const [tab, setTab] = useState('gifs');
+  const [query, setQuery] = useState('');
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [nextPage, setNextPage] = useState(null);
+  const [hasNext, setHasNext] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestRef = useRef(0);
+  const PAGE_SIZE = 18;
+
+  useEffect(() => {
+    const requestId = ++requestRef.current;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError('');
+      setItems([]);
+      setNextPage(null);
+      setHasNext(false);
+      try {
+        const endpoint = tab === 'gifs'
+          ? (query.trim() ? 'gifs/search' : 'gifs/trending')
+          : (query.trim() ? 'stickers/search' : 'stickers/trending');
+        const url = new URL('https://gifsnap.com/api/v1/' + endpoint);
+        if (query.trim()) url.searchParams.set('q', query.trim().slice(0, 80));
+        url.searchParams.set('page', '1');
+        url.searchParams.set('limit', String(PAGE_SIZE));
+        const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(response.status === 503 ? 'GIF search is temporarily unavailable.' : 'Could not load GIFs. Please try again.');
+        const result = await response.json();
+        if (requestId !== requestRef.current) return;
+        const rows = Array.isArray(result?.data) ? result.data.filter(item => /^https:\/\//i.test(String(item?.url || ''))) : [];
+        setItems(rows);
+        setHasNext(Boolean(result?.pagination?.has_next));
+        setNextPage(result?.pagination?.next_page || null);
+      } catch (caught) {
+        if (caught?.name !== 'AbortError' && requestId === requestRef.current) setError(caught?.message || 'Could not load GIFs.');
+      } finally {
+        if (requestId === requestRef.current) setLoading(false);
+      }
+    }, query.trim() ? 260 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [tab, query]);
+
+  const loadMore = async () => {
+    if (!hasNext || !nextPage || loadingMore) return;
+    setLoadingMore(true);
+    setError('');
+    try {
+      const endpoint = tab === 'gifs'
+        ? (query.trim() ? 'gifs/search' : 'gifs/trending')
+        : (query.trim() ? 'stickers/search' : 'stickers/trending');
+      const url = new URL('https://gifsnap.com/api/v1/' + endpoint);
+      if (query.trim()) url.searchParams.set('q', query.trim().slice(0, 80));
+      url.searchParams.set('page', String(nextPage));
+      url.searchParams.set('limit', String(PAGE_SIZE));
+      const response = await fetch(url.toString(), { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('Could not load more GIFs.');
+      const result = await response.json();
+      const rows = Array.isArray(result?.data) ? result.data.filter(item => /^https:\/\//i.test(String(item?.url || ''))) : [];
+      setItems(current => {
+        const known = new Set(current.map(item => item.id || item.url));
+        return [...current, ...rows.filter(item => !known.has(item.id || item.url))];
+      });
+      setHasNext(Boolean(result?.pagination?.has_next));
+      setNextPage(result?.pagination?.next_page || null);
+    } catch (caught) {
+      setError(caught?.message || 'Could not load more GIFs.');
+    } finally { setLoadingMore(false); }
+  };
+
+  return <div className="gif-picker-panel" role="dialog" aria-label="GIF and sticker picker">
+    <div className="gif-picker-header"><div className="gif-picker-tabs" role="tablist" aria-label="GIF type">
+      <button type="button" role="tab" aria-selected={tab === 'gifs'} className={tab === 'gifs' ? 'active' : ''} onClick={() => setTab('gifs')}>GIFs</button>
+      <button type="button" role="tab" aria-selected={tab === 'stickers'} className={tab === 'stickers' ? 'active' : ''} onClick={() => setTab('stickers')}>Stickers</button>
+    </div><span>GIF search</span></div>
+    <label className="gif-picker-search"><Search size={14}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={tab === 'gifs' ? 'Search GIFs…' : 'Search stickers…'} aria-label="Search GIFs and stickers"/></label>
+    {loading && <div className="gif-picker-status">Finding something good…</div>}
+    {!loading && error && <div className="gif-picker-status error">{error}</div>}
+    {!loading && !error && !items.length && <div className="gif-picker-status">No results found. Try another search.</div>}
+    <div className="gif-picker-grid">{items.map(item => {
+      const preview = item.animated_preview?.url || item.preview_url || item.url;
+      return <button type="button" className="gif-picker-result" key={item.id || item.url} title={item.title || 'Send GIF'} onClick={() => onSelect?.(item)}>
+        <img src={preview} alt={item.title || 'GIF'} loading="lazy" decoding="async"/>
+        <span>Send</span>
+      </button>;
+    })}</div>
+    {hasNext && !loading && <button type="button" className="gif-picker-more" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more'}</button>}
+    <div className="gif-picker-attribution">GIFs and stickers by <a href="https://gifsnap.com" target="_blank" rel="noopener noreferrer">GifSnap</a></div>
   </div>;
 }
 
