@@ -287,7 +287,6 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mentionQuery, setMentionQuery] = useState('');
-  const commentGifRef = useRef(null);
 
   const load = async () => {
     const [commentResult, likeResult, repostResult] = await Promise.all([
