@@ -1729,3 +1729,206 @@ button,.primary-button,.icon-button,.quick-action,.chat-row{transition:transform
   .profile-list-card{padding:13px}
   .profile-list-card-content{font-size:11px}
 }
+
+
+/* Keep every scroll area usable while removing visible browser scrollbars. */
+html, body, * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+/* GIF comments and the shared DM/comment sticker picker. */
+.post-comment-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.post-comment-gif {
+  display: block;
+  width: fit-content;
+  max-width: min(260px, 68vw);
+  max-height: 230px;
+  margin: 8px 0 3px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface2);
+}
+.post-comment-gif img {
+  display: block;
+  max-width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+}
+.comment-gif-preview {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text);
+}
+.comment-gif-preview img {
+  width: 54px;
+  height: 48px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.comment-gif-preview span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+.comment-gif-preview button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+}
+.sticker-picker-panel {
+  position: absolute;
+  z-index: 42;
+  width: min(340px, calc(100vw - 28px));
+  max-height: min(390px, 58dvh);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: #13252b;
+  color: #edf4f1;
+  box-shadow: 0 18px 55px #0008;
+  text-align: left;
+}
+.composer > .sticker-picker-panel {
+  right: 48px;
+  bottom: 83px;
+}
+.emoji-inline .sticker-picker-panel {
+  left: 0;
+  bottom: 39px;
+}
+.sticker-picker-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #cce9dd;
+  font-size: 11px;
+  font-weight: 700;
+}
+.sticker-picker-heading small {
+  margin-left: auto;
+  color: #8ca49a;
+  font-size: 9px;
+  font-weight: 500;
+}
+.sticker-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  overflow: auto;
+}
+.sticker-picker-grid button {
+  min-width: 0;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border: 1px solid rgba(190,218,215,.08);
+  border-radius: 10px;
+  background: rgba(255,255,255,.035);
+  color: inherit;
+}
+.sticker-picker-grid button:hover {
+  border-color: rgba(143,222,198,.32);
+  background: rgba(143,222,198,.10);
+}
+.sticker-picker-grid button > span {
+  font-size: 34px;
+  line-height: 1.05;
+}
+.sticker-picker-grid button > img {
+  width: 43px;
+  height: 43px;
+  object-fit: contain;
+}
+.sticker-picker-grid button small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #9eb3aa;
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sticker-picker-hint {
+  margin: 0;
+  color: #8da39a;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.inline-sticker {
+  display: inline-flex;
+  width: 76px;
+  height: 76px;
+  align-items: center;
+  justify-content: center;
+  margin: 3px 2px;
+  vertical-align: middle;
+  border: 1px solid rgba(143,222,198,.22);
+  border-radius: 18px;
+  background: radial-gradient(circle at 30% 20%, rgba(163,230,211,.18), rgba(163,230,211,.04) 72%);
+  box-shadow: 0 5px 18px rgba(0,0,0,.12);
+}
+.inline-sticker > span {
+  font-size: 52px;
+  line-height: 1;
+}
+.inline-sticker img {
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+}
+.bubble-mine .inline-sticker {
+  border-color: rgba(18,48,40,.14);
+  background: rgba(255,255,255,.32);
+}
+.light-mode .sticker-picker-panel {
+  border-color: #d9e6df;
+  background: #f9fcfa;
+  color: #20382f;
+}
+.light-mode .sticker-picker-grid button {
+  border-color: #e2ebe5;
+  background: #fff;
+}
+.light-mode .sticker-picker-grid button small,
+.light-mode .sticker-picker-hint {
+  color: #70857a;
+}
+@media (max-width: 560px) {
+  .sticker-picker-panel { width: min(310px, calc(100vw - 22px)); }
+  .composer > .sticker-picker-panel { right: 10px; }
+  .inline-sticker { width: 66px; height: 66px; }
+  .inline-sticker img { width: 58px; height: 58px; }
+}
