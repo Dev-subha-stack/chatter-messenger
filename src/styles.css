@@ -2129,3 +2129,31 @@ html, body, * {
   height: 100%;
   object-fit: cover;
 }
+
+
+/* GIF results must preserve the complete source frame, not crop to a tile ratio. */
+.gif-picker-grid {
+  align-items: start;
+  grid-auto-rows: max-content;
+}
+.gif-picker-result {
+  aspect-ratio: auto;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: 82px;
+  max-height: 180px;
+  background: #071116;
+}
+.gif-picker-result img,
+.gif-picker-result video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 178px;
+  object-fit: contain;
+  flex: none;
+}
