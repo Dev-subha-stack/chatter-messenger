@@ -166,6 +166,7 @@ create policy "Post authors can delete their own media" on storage.objects for d
   bucket_id='post-media' and (
     exists (select 1 from public.posts p where p.media_path=storage.objects.name and p.author_id=(select auth.uid()))
     or exists (select 1 from public.post_comments c where c.media_path=storage.objects.name and c.user_id=(select auth.uid()))
+    or ((storage.foldername(name))[1]=(select auth.uid())::text and (storage.foldername(name))[2]='comments')
   )
 );
 
