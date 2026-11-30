@@ -178,18 +178,26 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
+  const [commentGif, setCommentGif] = useState(null);
+  const [commentGifPreview, setCommentGifPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mentionQuery, setMentionQuery] = useState('');
+  const commentGifRef = useRef(null);
 
   const load = async () => {
     const [commentResult, likeResult, repostResult] = await Promise.all([
-      supabase.from('post_comments').select('id,post_id,user_id,parent_id,content,mentions,created_at,author:profiles!post_comments_user_id_fkey(id,display_name,username,avatar_url,username_color)').eq('post_id', post.id).order('created_at', { ascending: true }),
+      supabase.from('post_comments').select('id,post_id,user_id,parent_id,content,mentions,media_path,media_type,media_name,media_size,created_at,author:profiles!post_comments_user_id_fkey(id,display_name,username,avatar_url,username_color)').eq('post_id', post.id).order('created_at', { ascending: true }),
       supabase.from('post_likes').select('user_id').eq('post_id', post.id),
       supabase.from('post_reposts').select('user_id').eq('post_id', post.id),
     ]);
     if (!commentResult.error) {
-      const nextComments = commentResult.data || [];
+      const nextComments = await Promise.all((commentResult.data || []).map(async comment => {
+        if (!comment.media_path) return comment;
+        const { data: signed } = await supabase.storage.from('post-media').createSignedUrl(comment.media_path, 3600);
+        return { ...comment, media_url: signed?.signedUrl || null };
+      }));
       setComments(nextComments);
       if (nextComments.length) {
         const { data: likedComments, error: commentLikesError } = await supabase.from('post_comment_likes').select('comment_id,user_id').in('comment_id', nextComments.map(item => item.id));
@@ -236,23 +244,49 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
     if (result.error) { setError(result.error.message); return; }
     setReposts(rows => reposted ? rows.filter(row => row.user_id !== currentUserId) : [...rows, { user_id: currentUserId }]);
   };
+  const chooseCommentGif = file => {
+    if (!file) return;
+    if (file.type !== 'image/gif' && !/\.gif$/i.test(file.name || '')) { setError('Choose an animated GIF file.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('GIF comments must be 5 MB or smaller.'); return; }
+    if (commentGifPreview) URL.revokeObjectURL(commentGifPreview);
+    setCommentGif(file);
+    setCommentGifPreview(URL.createObjectURL(file));
+    setError('');
+  };
+  const addSticker = sticker => { setDraft(value => value + sticker); setStickerOpen(false); };
   const publishComment = async event => {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || busy) return;
+    if ((!content && !commentGif) || busy) return;
     setBusy(true); setError('');
-    const result = await supabase.from('post_comments').insert({
-      post_id: post.id, user_id: currentUserId, parent_id: replyTo?.id || null,
-      content, mentions: mentionIds(content, profiles, currentUserId),
-    }).select('id,post_id,user_id,parent_id,content,mentions,created_at,author:profiles!post_comments_user_id_fkey(id,display_name,username,avatar_url,username_color)').single();
-    if (result.error) setError(result.error.message);
-    else {
-      setComments(rows => [...rows, result.data]);
-      if (result.data.mentions?.length) {
-        const { data: mentionNotices, error: pingError } = await supabase.from('chatter_notifications').insert(result.data.mentions.map(recipient_user_id => ({
+    let mediaPath = null;
+    try {
+      if (commentGif) {
+        const ext = (commentGif.name.split('.').pop() || 'gif').toLowerCase();
+        mediaPath = currentUserId + '/comments/' + Date.now() + '-' + crypto.randomUUID() + '.' + ext;
+        const { error: uploadError } = await supabase.storage.from('post-media').upload(mediaPath, commentGif, {
+          contentType: 'image/gif', cacheControl: '3600', upsert: false,
+        });
+        if (uploadError) throw uploadError;
+      }
+      const { data: createdComment, error: insertError } = await supabase.from('post_comments').insert({
+        post_id: post.id, user_id: currentUserId, parent_id: replyTo?.id || null,
+        content, mentions: mentionIds(content, profiles, currentUserId),
+        media_path: mediaPath, media_type: commentGif ? 'image/gif' : null,
+        media_name: commentGif?.name || null, media_size: commentGif?.size || null,
+      }).select('id,post_id,user_id,parent_id,content,mentions,media_path,media_type,media_name,media_size,created_at,author:profiles!post_comments_user_id_fkey(id,display_name,username,avatar_url,username_color)').single();
+      if (insertError) throw insertError;
+      let newComment = createdComment;
+      if (mediaPath) {
+        const { data: signed } = await supabase.storage.from('post-media').createSignedUrl(mediaPath, 3600);
+        newComment = { ...newComment, media_url: signed?.signedUrl || null };
+      }
+      setComments(rows => [...rows, newComment]);
+      if (newComment.mentions?.length) {
+        const { data: mentionNotices, error: pingError } = await supabase.from('chatter_notifications').insert(newComment.mentions.map(recipient_user_id => ({
           recipient_user_id, actor_user_id: currentUserId, notification_type: 'comment_mention',
           target_type: 'post', target_id: post.id,
-          body: `You were mentioned in a comment by ${result.data.author?.display_name || 'a Chatter member'}.`,
+          body: 'You were mentioned in a comment by ' + (newComment.author?.display_name || 'a Chatter member') + '.',
         }))).select('id');
         if (pingError) console.warn('Comment mention notifications were not delivered:', pingError.message);
         else (mentionNotices || []).forEach(item => {
@@ -261,9 +295,14 @@ export function SocialPostCard({ post, onOpenMedia, currentUserId, profiles = {}
             .catch(error => console.warn('Comment mention push request failed:', error));
         });
       }
-      setDraft(''); setReplyTo(null);
-    }
-    setBusy(false);
+      setDraft(''); setReplyTo(null); setCommentGif(null);
+      if (commentGifPreview) URL.revokeObjectURL(commentGifPreview);
+      setCommentGifPreview('');
+      if (commentGifRef.current) commentGifRef.current.value = '';
+    } catch (caught) {
+      if (mediaPath) await supabase.storage.from('post-media').remove([mediaPath]);
+      setError(caught?.message || 'Could not publish this comment.');
+    } finally { setBusy(false); }
   };
   const updateDraft = value => {
     setDraft(value);
