@@ -146,9 +146,19 @@ on conflict (id) do update set public=excluded.public,file_size_limit=excluded.f
 drop policy if exists "Post authors can upload their own media" on storage.objects;
 create policy "Post authors can upload their own media" on storage.objects for insert to authenticated with check (bucket_id='post-media' and (storage.foldername(name))[1]=(select auth.uid())::text);
 drop policy if exists "Members can read media attached to posts" on storage.objects;
-create policy "Members can read media attached to posts" on storage.objects for select to authenticated using (bucket_id='post-media' and exists (select 1 from public.posts p where p.media_path=storage.objects.name));
+create policy "Members can read media attached to posts and comments" on storage.objects for select to authenticated using (
+  bucket_id='post-media' and (
+    exists (select 1 from public.posts p where p.media_path=storage.objects.name)
+    or exists (select 1 from public.post_comments c where c.media_path=storage.objects.name)
+  )
+);
 drop policy if exists "Post authors can delete their own media" on storage.objects;
-create policy "Post authors can delete their own media" on storage.objects for delete to authenticated using (bucket_id='post-media' and exists (select 1 from public.posts p where p.media_path=storage.objects.name and p.author_id=(select auth.uid())));
+create policy "Post authors can delete their own media" on storage.objects for delete to authenticated using (
+  bucket_id='post-media' and (
+    exists (select 1 from public.posts p where p.media_path=storage.objects.name and p.author_id=(select auth.uid()))
+    or exists (select 1 from public.post_comments c where c.media_path=storage.objects.name and c.user_id=(select auth.uid()))
+  )
+);
 
 -- A participant may change activity metadata, but cannot swap either participant.
 create or replace function public.prevent_chatter_participant_swap()
@@ -257,7 +267,10 @@ alter table public.posts add column if not exists mentions uuid[] not null defau
 create table if not exists public.post_comments (
   id uuid primary key default gen_random_uuid(), post_id uuid not null references public.posts(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade, parent_id uuid references public.post_comments(id) on delete cascade,
-  content text not null check (char_length(content) between 1 and 1000), mentions uuid[] not null default '{}', created_at timestamptz not null default now()
+  content text not null check (char_length(content) between 0 and 1000), mentions uuid[] not null default '{}',
+  media_path text, media_type text, media_name text, media_size bigint,
+  created_at timestamptz not null default now(),
+  constraint post_comments_content_or_media_check check (char_length(content) > 0 or media_path is not null)
 );
 create index if not exists post_comments_post_created_idx on public.post_comments(post_id, created_at);
 create table if not exists public.post_likes (post_id uuid not null references public.posts(id) on delete cascade, user_id uuid not null references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), primary key (post_id,user_id));
