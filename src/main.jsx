@@ -461,7 +461,7 @@ function ChatPanel({ conversation, other, currentProfile, messages, onSend, onSe
     const { data, error } = await supabase.from('messages').select('*').eq('id', messageId).eq('conversation_id', conversation.id).maybeSingle();
     if (error || !data) return;
     let hydrated = data;
-    if (data.attachment_url) {
+    if (data.attachment_url && !isHttpsMediaUrl(data.attachment_url)) {
       const { data: signed } = await supabase.storage.from('chat-media').createSignedUrl(data.attachment_url, 3600);
       hydrated = { ...data, attachment_url: signed?.signedUrl || null };
     }
@@ -1296,7 +1296,7 @@ function App() {
       const { data, error } = await supabase.from('messages').select('*').eq('conversation_id', active.id).order('created_at', {ascending:false}).limit(200);
       if (error) { notify(error.message); } else if (alive) {
         const hydratedAttachments = await Promise.all((data || []).reverse().map(async message => {
-          if (!message.attachment_url) return message;
+          if (!message.attachment_url || isHttpsMediaUrl(message.attachment_url)) return message;
           const { data: signed } = await supabase.storage.from('chat-media').createSignedUrl(message.attachment_url, 3600);
           return { ...message, attachment_url: signed?.signedUrl || null };
         }));
@@ -1309,7 +1309,7 @@ function App() {
     })();
     const hydrateRealtimeMessage = async message => {
       let hydrated = message;
-      if (message.attachment_url) {
+      if (message.attachment_url && !isHttpsMediaUrl(message.attachment_url)) {
         const { data: signed } = await supabase.storage.from('chat-media').createSignedUrl(message.attachment_url, 3600);
         hydrated = { ...message, attachment_url: signed?.signedUrl || null };
       }
@@ -1490,6 +1490,48 @@ function App() {
     loadConversations(profile.id,false);
   };
 
+  const sendRemoteGif = async (gif, replyToId = null, replyTo = null) => {
+    if (!active?.id || !profile?.id) throw new Error('Open a conversation before sending a GIF.');
+    const url = String(gif?.url || '').trim();
+    if (!isHttpsMediaUrl(url)) throw new Error('This GIF does not have a valid secure media link.');
+    const title = String(gif?.title || 'GIF').trim().slice(0, 180) || 'GIF';
+    const previewType = String(gif?.animated_preview?.mime_type || '').toLowerCase();
+    const attachmentType = previewType.startsWith('image/')
+      ? previewType
+      : (/\.webp(\?|$)/i.test(url) ? 'image/webp' : 'image/gif');
+    const { data, error } = await supabase.from('messages').insert({
+      conversation_id: active.id,
+      sender_id: profile.id,
+      content: title,
+      attachment_url: url,
+      attachment_name: title,
+      attachment_type: attachmentType,
+      attachment_size: gif?.animated_preview?.byte_size || null,
+      reply_to_message_id: replyToId,
+      reply_to_sender_id: replyTo?.sender_id || null,
+      reply_to_content: replyToId
+        ? (replyTo?.deleted_at ? 'This message was deleted' : (replyTo?.content || replyTo?.attachment_name || (replyTo?.attachment_type?.startsWith('image/') ? 'Photo' : replyTo?.attachment_type?.startsWith('video/') ? 'Video' : replyTo?.poll ? '📊 Poll' : 'Attachment')))
+        : null,
+    }).select().single();
+    if (error) throw error;
+    if (active.other_id && active.other_id !== profile.id) {
+      const { data: savedNotice, error: noticeError } = await supabase.from('chatter_notifications').insert({
+        recipient_user_id: active.other_id,
+        actor_user_id: profile.id,
+        notification_type: 'new_message',
+        target_type: 'conversation',
+        target_id: active.id,
+        body: 'Sent you a GIF: ' + title.slice(0, 100),
+      }).select('id').single();
+      if (noticeError) console.warn('GIF notification could not be saved:', noticeError.message);
+      else void requestPushDelivery(savedNotice?.id);
+    }
+    const localMessage = { ...data, attachment_url: url };
+    setMessages(current => current.some(message => message.id === data.id) ? current : [...current, localMessage]);
+    loadConversations(profile.id, false);
+  };
+
+
   const editMessage = async (messageId, content) => {
     const { data, error } = await supabase.from('messages')
       .update({ content, edited_at: new Date().toISOString() })
@@ -1598,7 +1640,7 @@ function App() {
     <div className="app-content"><nav className="desktop-nav">{tabs.map(t=><button key={t.id} className={activeTab===t.id?'active':''} onClick={()=>{setActiveTab(t.id);setMobileChatOpen(false);}}><t.icon size={18}/><span>{t.label}</span>{t.id==='chats'&&conversations.some(c=>c.unread_count>0)&&<i/>}</button>)}<div className="desktop-nav-foot"><ShieldCheck size={15}/><span>Private by design</span></div></nav>
       <main className="app-main">
         {activeTab==='home'&&<HomeDashboard profile={profile} conversations={conversations} profiles={profiles} posts={posts} loadingPosts={loadingPosts} currentUserId={profile.id} customEmojis={customEmojis} onOpenChats={()=>setActiveTab('chats')} onNewChat={openNewChat} onEditProfile={()=>setActiveTab('profile')} onCreate={()=>setActiveTab('posts')} onViewPosts={()=>setActiveTab('posts')} onOpenMedia={setMediaViewer}/>} 
-        {activeTab==='chats'&&<div className={`chat-workspace ${mobileChatOpen?'mobile-open':''}`}><ChatList conversations={conversations} activeId={active?.id} onSelect={openConversation} profiles={profiles} currentProfile={profile} onlineUserIds={onlineUserIds} onNewChat={openNewChat} onEditProfile={()=>setActiveTab('profile')} search={search} setSearch={setSearch} loading={loadingChats}/><div className={`main-stage ${mobileChatOpen?'mobile-open':''}`}><ChatPanel conversation={active} other={activeOther} currentProfile={profile} messages={messages} profiles={profiles} customEmojis={customEmojis} onSend={sendMessage} onSendFile={sendAttachment} onEditMessage={editMessage} onDeleteMessage={deleteMessage} loading={loadingMessages} isMobile={mobileChatOpen} onBack={()=>setMobileChatOpen(false)} onOpenProfile={()=>activeOther&&setViewProfile(activeOther)} onOpenMedia={setMediaViewer} onlineUserIds={onlineUserIds} wallpaper={chatWallpaper} onSaveWallpaper={saveChatWallpaper}/></div></div>}
+        {activeTab==='chats'&&<div className={`chat-workspace ${mobileChatOpen?'mobile-open':''}`}><ChatList conversations={conversations} activeId={active?.id} onSelect={openConversation} profiles={profiles} currentProfile={profile} onlineUserIds={onlineUserIds} onNewChat={openNewChat} onEditProfile={()=>setActiveTab('profile')} search={search} setSearch={setSearch} loading={loadingChats}/><div className={`main-stage ${mobileChatOpen?'mobile-open':''}`}><ChatPanel conversation={active} other={activeOther} currentProfile={profile} messages={messages} profiles={profiles} customEmojis={customEmojis} onSend={sendMessage} onSendFile={sendAttachment} onSendGif={sendRemoteGif} onEditMessage={editMessage} onDeleteMessage={deleteMessage} loading={loadingMessages} isMobile={mobileChatOpen} onBack={()=>setMobileChatOpen(false)} onOpenProfile={()=>activeOther&&setViewProfile(activeOther)} onOpenMedia={setMediaViewer} onlineUserIds={onlineUserIds} wallpaper={chatWallpaper} onSaveWallpaper={saveChatWallpaper}/></div></div>}
         {activeTab==='posts'&&<PostDashboard profile={profile} posts={posts} loadingPosts={loadingPosts} currentUserId={profile.id} profiles={profiles} customEmojis={customEmojis} onCreatePost={createPost} onOpenMedia={setMediaViewer} onNewChat={openNewChat}/>} 
         {activeTab==='appearance'&&<AppearanceDashboard appearance={appearance} onChange={setAppearance} currentUserId={profile.id} customEmojis={customEmojis} onCustomEmojisChange={setCustomEmojis} onReset={()=>{setAppearance(DEFAULT_APPEARANCE);notify('Appearance reset for this browser.');}}/>}
         {activeTab==='admin'&&isAdmin&&<AdminDashboard onlineUsers={onlineUsers} currentUserId={profile?.id} onNotify={notify}/>}
