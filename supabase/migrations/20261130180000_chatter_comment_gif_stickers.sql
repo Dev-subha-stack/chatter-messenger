@@ -45,5 +45,10 @@ using (
       where c.media_path = storage.objects.name
         and c.user_id = (select auth.uid())
     )
+    -- Also allow cleanup of a comment GIF if inserting the comment row fails.
+    or (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'comments'
+    )
   )
 );
