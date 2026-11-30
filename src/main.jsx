@@ -5,7 +5,7 @@ import {
   ArrowLeft, ArrowUp, Bell, Check, CheckCheck, ChevronDown, ChevronLeft, CircleHelp,
   ImagePlus, Info, LogOut, MessageCircle, MoreHorizontal, Paperclip, Pencil,
   Plus, Search, Send, Settings, Smile, Sparkles, User, UserPlus, X, Camera, BarChart3,
-  Menu, Moon, Sun, CheckCircle2, Lock, Mail, ShieldCheck, Shield, Palette, PanelLeftClose, Home, MessageSquare, PlusCircle, UserCircle, BellRing, ArrowRight, Image, FileText, Eye, EyeOff, Newspaper, Play, Pause, Volume2, VolumeX, Maximize2, CornerDownRight, Trash2
+  Menu, Moon, Sun, CheckCircle2, Lock, Mail, ShieldCheck, Shield, Palette, PanelLeftClose, Home, MessageSquare, PlusCircle, UserCircle, BellRing, ArrowRight, Image, FileText, Eye, EyeOff, Newspaper, Play, Pause, Volume2, VolumeX, Maximize2, CornerDownRight, Trash2, Film, Sticker
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './supabase';
 import { AppearanceDashboard, AdminDashboard, DEFAULT_APPEARANCE, APPEARANCE_ACCENTS } from './AppearanceAdmin';
@@ -13,7 +13,7 @@ import { AuthScreen, PasswordRecoveryModal } from './AuthFlow';
 import { compressMediaFile, formatMediaBytes } from './mediaCompressor';
 import InlineVideoPlayer from './InlineVideoPlayer';
 import { getMessageContextMenuPosition } from './messageContextMenu';
-import { SocialPostCard, NotificationCenter, EmojiPicker, PollCard, PollDraftEditor, renderRichContent } from './SocialFeatures';
+import { SocialPostCard, NotificationCenter, EmojiPicker, StickerPicker, PollCard, PollDraftEditor, renderRichContent } from './SocialFeatures';
 import './styles.css';
 
 const BRAND = 'Chatter';
@@ -348,13 +348,15 @@ function ChatPanel({ conversation, other, currentProfile, messages, onSend, onSe
   const [compression, setCompression] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [stickerOpen, setStickerOpen] = useState(false);
   const [pollDraft, setPollDraft] = useState(null);
   const [otherTyping,setOtherTyping] = useState(false);
   const fileInputRef = useRef(null);
+  const gifInputRef = useRef(null);
   const endRef = useRef(null); const inputRef = useRef(null);
   const typingChannelRef = useRef(null), typingTimerRef = useRef(null), typingOffRef = useRef(null), lastTypingAtRef = useRef(0);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, conversation?.id]);
-  useEffect(() => { if(filePreview) URL.revokeObjectURL(filePreview); setDraft(''); setShowDetails(false); setShowWallpaper(false); setSelectedFile(null); setFilePreview(''); setCompression(null); setReplyTo(null); setEmojiOpen(false); setPollDraft(null); }, [conversation?.id]);
+  useEffect(() => { if(filePreview) URL.revokeObjectURL(filePreview); setDraft(''); setShowDetails(false); setShowWallpaper(false); setSelectedFile(null); setFilePreview(''); setCompression(null); setReplyTo(null); setEmojiOpen(false); setStickerOpen(false); setPollDraft(null); }, [conversation?.id]);
   useEffect(() => { if (conversation?.id) inputRef.current?.focus(); }, [conversation?.id]);
   // Reply should immediately place the cursor in the composer.
   useEffect(() => { if (replyTo) inputRef.current?.focus(); }, [replyTo]);
@@ -402,7 +404,8 @@ function ChatPanel({ conversation, other, currentProfile, messages, onSend, onSe
     setCompression({ phase:'compressing',progress:1,message:'Preparing your attachment…',originalSize:file.size,outputSize:file.size });
     let chosen = file;
     const autoCompress = localStorage.getItem('chatter-compress-media') !== 'false';
-    if (autoCompress && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+    const isAnimatedGif = file.type === 'image/gif' || /\.gif$/i.test(file.name || '');
+    if (autoCompress && !isAnimatedGif && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
       try {
         const result = await compressMediaFile(file,{maxDimension:1280,quality:.8,targetBytes:4.5*1024*1024,videoBitsPerSecond:1100000,fps:24,maxVideoSeconds:240,onProgress:setCompression});
         chosen = result.file;
@@ -477,9 +480,11 @@ function ChatPanel({ conversation, other, currentProfile, messages, onSend, onSe
       {replyTo && <div className="replying-strip"><span>Replying to {replyTo.sender_id === currentProfile?.id ? 'your message' : (other?.display_name || 'this person')}: {replyTo.deleted_at ? 'This message was deleted' : (replyTo.content || replyTo.attachment_name || 'Attachment')}</span><button type="button" onClick={() => setReplyTo(null)}><X size={14}/></button></div>}
       {mentionCandidates.length > 0 && <div className="mention-suggestions">{mentionCandidates.map(person => <button type="button" key={person.id} onClick={() => chooseMention(person)}>@{person.username}<small>{person.display_name}</small></button>)}</div>}
       {emojiOpen && <EmojiPicker customEmojis={customEmojis || []} onSelect={value => updateDraft(`${draft}${value}`)}/>}
+      {stickerOpen && <StickerPicker customEmojis={customEmojis || []} onSelect={value => { updateDraft(`${draft}${value}`); setStickerOpen(false); }}/>} 
       {uploading && <div className="upload-progress"><i/></div>}
       <input ref={fileInputRef} type="file" hidden accept="image/*,video/mp4,video/webm,video/quicktime,image/gif,application/pdf,text/plain" onChange={e=>{chooseFile(e.target.files?.[0]);e.target.value='';}}/>
-      <div className="composer-inner"><button type="button" className="composer-tool" title="Attach media (5 MB max)" onClick={()=>fileInputRef.current?.click()} disabled={compression?.phase==='compressing'||uploading}><Paperclip size={19}/></button><textarea ref={inputRef} value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e); } }} rows={1} placeholder={`Message ${other?.display_name || 'your friend'}…`} maxLength={4000}/><button type="button" className="composer-tool" title="Create a poll" disabled={Boolean(selectedFile) || sending} onClick={() => setPollDraft(value => value ? null : ({ question: '', options: ['', ''], allowMultiple: false }))}><BarChart3 size={18}/></button><button type="button" className="composer-tool emoji-tool" title="Emoji" onClick={() => setEmojiOpen(value => !value)}><Smile size={19}/></button><button className="send-button" disabled={(!draft.trim()&&!selectedFile&&!pollDraft) || sending} title="Send message"><Send size={16}/></button></div><div className="composer-hint"><span>Up to 5 MB · Images, videos, GIFs, PDF, TXT</span><span>{draft.length}/4000</span></div></form>
+      <input ref={gifInputRef} type="file" hidden accept="image/gif,.gif" onChange={e=>{chooseFile(e.target.files?.[0]);e.target.value='';}}/>
+      <div className="composer-inner"><button type="button" className="composer-tool" title="Attach media (5 MB max)" onClick={()=>fileInputRef.current?.click()} disabled={compression?.phase==='compressing'||uploading}><Paperclip size={19}/></button><button type="button" className="composer-tool" title="Choose a GIF" onClick={()=>gifInputRef.current?.click()} disabled={compression?.phase==='compressing'||uploading}><Film size={18}/></button><textarea ref={inputRef} value={draft} onChange={e => updateDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e); } }} rows={1} placeholder={`Message ${other?.display_name || 'your friend'}…`} maxLength={4000}/><button type="button" className="composer-tool" title="Create a poll" disabled={Boolean(selectedFile) || sending} onClick={() => setPollDraft(value => value ? null : ({ question: '', options: ['', ''], allowMultiple: false }))}><BarChart3 size={18}/></button><button type="button" className="composer-tool" title="Stickers" aria-pressed={stickerOpen} onClick={() => { setStickerOpen(value => !value); setEmojiOpen(false); }}><Sticker size={18}/></button><button type="button" className="composer-tool emoji-tool" title="Emoji" onClick={() => { setEmojiOpen(value => !value); setStickerOpen(false); }}><Smile size={19}/></button><button className="send-button" disabled={(!draft.trim()&&!selectedFile&&!pollDraft) || sending} title="Send message"><Send size={16}/></button></div><div className="composer-hint"><span>Up to 5 MB · Images, videos, GIFs, PDF, TXT</span><span>{draft.length}/4000</span></div></form>
     {showDetails && <div className="details-popover"><div className="details-banner" style={other?.banner_url ? {backgroundImage:`url(${other.banner_url})`} : {}}/><Avatar profile={other} size="xl"/><h3>{other?.display_name}</h3><span style={{color:other?.username_color || '#A3E6D3'}}>@{other?.username}</span><p>{other?.bio || 'No bio yet.'}</p><button className="text-button" onClick={() => {setShowDetails(false);onOpenProfile();}}>View profile <ArrowUp size={13}/></button></div>}
     {showWallpaper && <ChatWallpaperModal wallpaper={wallpaper} onClose={() => setShowWallpaper(false)} onSave={async (value,onProgress) => { await onSaveWallpaper(value,onProgress); setShowWallpaper(false); }}/>}
   </main>;
