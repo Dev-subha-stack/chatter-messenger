@@ -139,6 +139,15 @@ create policy "Authors can update their own posts" on public.posts for update to
 drop policy if exists "Authors can delete their own posts" on public.posts;
 create policy "Authors can delete their own posts" on public.posts for delete to authenticated using (author_id = (select auth.uid()));
 
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(), post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade, parent_id uuid references public.post_comments(id) on delete cascade,
+  content text not null check (char_length(content) between 0 and 1000), mentions uuid[] not null default '{}',
+  media_path text, media_type text, media_name text, media_size bigint,
+  created_at timestamptz not null default now(),
+  constraint post_comments_content_or_media_check check (char_length(content) > 0 or media_path is not null)
+);
+
 -- Post uploads are private and can only be attached to readable community posts.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('post-media','post-media',false,31457280,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'])
@@ -264,14 +273,6 @@ create policy "Participants can read chat media" on storage.objects for select t
 alter table public.messages add column if not exists reply_to_message_id uuid references public.messages(id) on delete set null;
 alter table public.messages add column if not exists mentions uuid[] not null default '{}';
 alter table public.posts add column if not exists mentions uuid[] not null default '{}';
-create table if not exists public.post_comments (
-  id uuid primary key default gen_random_uuid(), post_id uuid not null references public.posts(id) on delete cascade,
-  user_id uuid not null references public.profiles(id) on delete cascade, parent_id uuid references public.post_comments(id) on delete cascade,
-  content text not null check (char_length(content) between 0 and 1000), mentions uuid[] not null default '{}',
-  media_path text, media_type text, media_name text, media_size bigint,
-  created_at timestamptz not null default now(),
-  constraint post_comments_content_or_media_check check (char_length(content) > 0 or media_path is not null)
-);
 create index if not exists post_comments_post_created_idx on public.post_comments(post_id, created_at);
 create table if not exists public.post_likes (post_id uuid not null references public.posts(id) on delete cascade, user_id uuid not null references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), primary key (post_id,user_id));
 create table if not exists public.post_reposts (post_id uuid not null references public.posts(id) on delete cascade, user_id uuid not null references public.profiles(id) on delete cascade, created_at timestamptz not null default now(), primary key (post_id,user_id));
