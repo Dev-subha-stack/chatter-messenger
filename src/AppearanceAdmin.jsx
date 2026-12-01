@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity, Check, Copy, Mail, MessageCircle, Moon, Monitor, Palette, PanelsTopLeft,
-  RefreshCw, RotateCcw, Search, ShieldCheck, Sun, Trash2, Type, UserPlus, Users
+  RefreshCw, RotateCcw, Search, ShieldCheck, Sun, Sparkles, Trash2, Type, UserPlus, Users
 } from 'lucide-react';
 import { supabase } from './supabase';
 import { EmojiSettings } from './SocialFeatures';
@@ -18,6 +18,8 @@ export const DEFAULT_APPEARANCE = {
   messageFontSize: 12,
   messageWidth: 78,
   profilePostLayout: 'grid',
+  sidebarWidth: 320,
+  cornerRadius: 18,
 };
 
 export const APPEARANCE_ACCENTS = {
@@ -46,7 +48,7 @@ export function AppearanceDashboard({ appearance, onChange, onReset, currentUser
     <div className="appearance-heading"><div><span className="eyebrow">YOUR DEVICE, YOUR STYLE</span><h1>Make Chatter <em>yours.</em></h1><p>These choices are saved in this browser and do not change how Chatter looks for anyone else.</p></div><button className="appearance-reset" onClick={onReset}><RotateCcw size={15}/> Reset</button></div>
     <div className="appearance-layout">
       <div className="appearance-settings">
-        <div className="appearance-card"><div className="appearance-card-title"><Moon size={17}/><div><b>Colour mode</b><small>Choose how the interface is lit</small></div></div>{choices([{id:'dark',label:'Dark',icon:<Moon size={15}/>},{id:'light',label:'Light',icon:<Sun size={15}/>},{id:'system',label:'System',icon:<Monitor size={15}/>}], 'theme')}</div>
+        <div className="appearance-card"><div className="appearance-card-title"><Moon size={17}/><div><b>Colour mode</b><small>Choose how the interface is lit</small></div></div>{choices([{id:'dark',label:'Dark',icon:<Moon size={15}/>},{id:'light',label:'Light',icon:<Sun size={15}/>},{id:'system',label:'System',icon:<Monitor size={15}/>},{id:'nebula',label:'Nebula',icon:<Sparkles size={15}/>}], 'theme')}</div>
         <div className="appearance-card"><div className="appearance-card-title"><Palette size={17}/><div><b>Accent colour</b><small>Buttons, highlights and active states</small></div></div><div className="accent-swatches">{Object.entries(APPEARANCE_ACCENTS).map(([id,p])=><button type="button" key={id} className={appearance.accent===id?'selected':''} onClick={()=>update('accent',id)} title={p.label} aria-label={p.label}><i style={{background:p.primary}}/><span>{p.label}</span>{appearance.accent===id&&<Check size={13}/>}</button>)}</div></div>
         <div className="appearance-card"><div className="appearance-card-title"><PanelsTopLeft size={17}/><div><b>Layout density</b><small>Choose the amount of breathing room</small></div></div>{choices([{id:'comfortable',label:'Comfortable'},{id:'compact',label:'Compact'}], 'density')}</div>
         <div className="appearance-card"><div className="appearance-card-title"><MessageCircle size={17}/><div><b>Message shape</b><small>Change the feel of chat bubbles</small></div></div>{choices([{id:'soft',label:'Soft corners'},{id:'rounded',label:'Pill corners'},{id:'sharp',label:'Square corners'}], 'bubbleStyle')}</div>
@@ -56,10 +58,12 @@ export function AppearanceDashboard({ appearance, onChange, onReset, currentUser
         <div className="appearance-card"><div className="appearance-card-title"><Palette size={17}/><div><b>Custom accent</b><small>Choose any accent colour for the app</small></div></div><div className="appearance-custom-accent"><input type="color" aria-label="Custom app accent colour" value={appearance.customAccent || APPEARANCE_ACCENTS[appearance.accent]?.primary || '#A3E6D3'} onChange={event => update('customAccent', event.target.value)}/><span>{appearance.customAccent || 'Using preset accent'}</span><button type="button" onClick={() => update('customAccent', '')}>Use preset</button></div></div>
         <div className="appearance-card"><div className="appearance-card-title"><Type size={17}/><div><b>Message text size</b><small>Adjust chat readability</small></div></div><div className="appearance-font-size"><input type="range" min="11" max="17" step="1" value={appearance.messageFontSize || 12} onChange={event => update('messageFontSize', Number(event.target.value))}/><b>{appearance.messageFontSize || 12}px</b></div></div>
         <div className="appearance-card"><div className="appearance-card-title"><PanelsTopLeft size={17}/><div><b>Message width</b><small>Control how wide chat bubbles can be</small></div></div><div className="appearance-font-size"><input type="range" min="58" max="96" step="2" value={appearance.messageWidth || 78} onChange={event => update('messageWidth', Number(event.target.value))}/><b>{appearance.messageWidth || 78}%</b></div></div>
+        <div className="appearance-card"><div className="appearance-card-title"><PanelsTopLeft size={17}/><div><b>Sidebar width</b><small>Resize the chat list on desktop</small></div></div><div className="appearance-font-size"><input type="range" min="260" max="420" step="10" value={appearance.sidebarWidth || 320} onChange={event => update('sidebarWidth', Number(event.target.value))}/><b>{appearance.sidebarWidth || 320}px</b></div></div>
+        <div className="appearance-card"><div className="appearance-card-title"><PanelsTopLeft size={17}/><div><b>Interface corners</b><small>Make cards and panels sharper or rounder</small></div></div><div className="appearance-font-size"><input type="range" min="8" max="24" step="2" value={appearance.cornerRadius || 18} onChange={event => update('cornerRadius', Number(event.target.value))}/><b>{appearance.cornerRadius || 18}px</b></div></div>
         <div className="appearance-card"><div className="appearance-card-title"><PanelsTopLeft size={17}/><div><b>Profile post layout</b><small>Choose how your own posts appear on your profile</small></div></div>{choices([{id:'grid',label:'Instagram-style grid'},{id:'list',label:'Full post cards'}], 'profilePostLayout')}</div>
         <div className="appearance-card"><EmojiSettings currentUserId={currentUserId} customEmojis={customEmojis || []} onChange={onCustomEmojisChange}/></div>
       </div>
-      <aside className="appearance-preview-wrap"><span className="eyebrow">LIVE PREVIEW</span><div className="appearance-preview" data-bubble-style={appearance.bubbleStyle} style={{'--mint':appearance.customAccent || APPEARANCE_ACCENTS[appearance.accent]?.primary || APPEARANCE_ACCENTS.mint.primary,'--chat-message-width':`${appearance.messageWidth || 78}%`}}><div className="preview-top"><span className="preview-avatar">S</span><div><b>Sam</b><small>online now</small></div><i/></div><div className="preview-chat"><div className="preview-bubble theirs">Hey! How's your day going?</div><div className="preview-bubble mine">Pretty good. This looks nice!</div></div><div className="preview-input"><span>Write a message…</span><b>↑</b></div></div><p>Preview reflects your accent colour and message shape.</p></aside>
+      <aside className="appearance-preview-wrap"><span className="eyebrow">LIVE PREVIEW</span><div className="appearance-preview" data-theme={appearance.theme} data-bubble-style={appearance.bubbleStyle} style={{'--mint':appearance.customAccent || (appearance.theme === 'nebula' ? '#C5A8FF' : APPEARANCE_ACCENTS[appearance.accent]?.primary || APPEARANCE_ACCENTS.mint.primary),'--chat-message-width':`${appearance.messageWidth || 78}%`}}><div className="preview-top"><span className="preview-avatar">S</span><div><b>Sam</b><small>online now</small></div><i/></div><div className="preview-chat"><div className="preview-bubble theirs">Hey! How's your day going?</div><div className="preview-bubble mine">Pretty good. This looks nice!</div></div><div className="preview-input"><span>Write a message…</span><b>↑</b></div></div><p>Preview updates with your theme, accent colour and message shape. Sidebar size and corner controls apply across the app.</p></aside>
     </div>
   </section>;
 }
