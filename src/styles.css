@@ -2157,3 +2157,282 @@ html, body, * {
   object-fit: contain;
   flex: none;
 }
+
+
+
+/* Extra Chatter appearance controls: desktop sidebar size and global panel radius. */
+.chatter-app .chat-workspace .sidebar {
+  width: var(--sidebar-width, 320px);
+  min-width: var(--sidebar-width, 320px);
+}
+.chatter-app .chat-workspace .sidebar,
+.chatter-app .chat-workspace .chat-panel,
+.chatter-app .chat-workspace .chat-placeholder,
+.chatter-app .appearance-card,
+.chatter-app .appearance-preview-wrap,
+.chatter-app .admin-panel,
+.chatter-app .post-card,
+.chatter-app .post-composer,
+.chatter-app .profile-dashboard-card,
+.chatter-app .quick-action,
+.chatter-app .home-recent-list,
+.chatter-app .home-note,
+.chatter-app .create-options button {
+  border-radius: var(--ui-radius, 18px);
+}
+@media (max-width: 760px) {
+  .chatter-app .chat-workspace .sidebar {
+    width: 100%;
+    min-width: 0;
+    border-radius: 0;
+  }
+  .chatter-app .chat-workspace .chat-panel,
+  .chatter-app .chat-workspace .chat-placeholder {
+    border-radius: 0;
+  }
+}
+
+/* Nebula: a full-app midnight violet theme with electric lavender highlights. */
+.chatter-app[data-theme="nebula"] {
+  --shell: #0b0a20;
+  --surface: #14132f;
+  --surface2: #201d45;
+  --edge: rgba(198, 183, 255, .17);
+  --ink: #f3efff;
+  --sub: #aaa2ce;
+  --mint: #c5a8ff;
+  --mint2: #9b7bff;
+  --mint-dim: rgba(163, 131, 255, .16);
+  background:
+    radial-gradient(ellipse at 85% -8%, rgba(112, 80, 190, .15), transparent 38%),
+    var(--shell);
+  color: var(--ink);
+}
+.chatter-app[data-theme="nebula"] .app-topbar {
+  background: rgba(15, 12, 39, .94);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .desktop-nav {
+  background: rgba(19, 16, 46, .72);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .desktop-nav > button {
+  color: #aaa3cf;
+}
+.chatter-app[data-theme="nebula"] .desktop-nav > button:hover {
+  background: rgba(188, 164, 255, .09);
+  color: #f3efff;
+}
+.chatter-app[data-theme="nebula"] .desktop-nav > button.active,
+.chatter-app[data-theme="nebula"] .mobile-bottom-nav button.active {
+  background: rgba(163, 131, 255, .17);
+  color: var(--mint);
+}
+.chatter-app[data-theme="nebula"] .topbar-search,
+.chatter-app[data-theme="nebula"] .admin-search {
+  background: rgba(8, 7, 28, .52);
+  border-color: var(--edge);
+  color: #b5a9df;
+}
+.chatter-app[data-theme="nebula"] .topbar-search input,
+.chatter-app[data-theme="nebula"] .admin-search input {
+  color: var(--ink);
+}
+.chatter-app[data-theme="nebula"] .chat-workspace .sidebar {
+  background: linear-gradient(160deg, #19163b 0%, #100e2b 100%);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .my-profile {
+  background: rgba(190, 169, 255, .055);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .my-profile:hover,
+.chatter-app[data-theme="nebula"] .chat-row:hover {
+  background: rgba(190, 169, 255, .09);
+}
+.chatter-app[data-theme="nebula"] .chat-row.selected {
+  background: rgba(163, 131, 255, .15);
+  box-shadow: inset 2px 0 0 var(--mint2);
+}
+.chatter-app[data-theme="nebula"] .chat-panel,
+.chatter-app[data-theme="nebula"] .chat-placeholder {
+  background:
+    radial-gradient(ellipse at 55% 0%, rgba(111, 78, 190, .18), transparent 44%),
+    #100e29;
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .chat-header {
+  background: rgba(18, 15, 43, .82);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .composer {
+  background: rgba(12, 10, 31, .84);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .composer-inner {
+  background: #1c1940;
+  border-color: rgba(198, 183, 255, .2);
+}
+.chatter-app[data-theme="nebula"] .composer textarea {
+  color: #f5f1ff;
+}
+.chatter-app[data-theme="nebula"] .composer textarea::placeholder,
+.chatter-app[data-theme="nebula"] .composer-tool {
+  color: #a79acb;
+}
+.chatter-app[data-theme="nebula"] .bubble-theirs,
+.chatter-app[data-theme="nebula"] .message-bubble.bubble-theirs {
+  background: linear-gradient(145deg, #29244f, #211e42);
+  color: #f0ecff;
+  border-color: rgba(196, 181, 255, .12);
+}
+.chatter-app[data-theme="nebula"] .bubble-mine,
+.chatter-app[data-theme="nebula"] .message-bubble.bubble-mine {
+  background: linear-gradient(135deg, #d5c2ff, #ad91ff);
+  color: #251744;
+}
+.chatter-app[data-theme="nebula"] .chat-placeholder .art-orbit {
+  border-color: rgba(191, 166, 255, .24);
+}
+.chatter-app[data-theme="nebula"] .chat-placeholder .art-core,
+.chatter-app[data-theme="nebula"] .welcome-orb {
+  background: linear-gradient(145deg, #e1d2ff, #9877ed);
+  color: #251644;
+  box-shadow: 0 20px 60px rgba(151, 111, 255, .2);
+}
+.chatter-app[data-theme="nebula"] .home-welcome {
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(153, 119, 255, .24), transparent 48%),
+    linear-gradient(120deg, #221b49, #151333 70%, #211a43);
+  border-color: rgba(198, 183, 255, .2);
+}
+.chatter-app[data-theme="nebula"] .home-welcome .eyebrow,
+.chatter-app[data-theme="nebula"] .simple-dashboard .eyebrow,
+.chatter-app[data-theme="nebula"] .profile-dashboard > .eyebrow {
+  color: #c7b4ff;
+}
+.chatter-app[data-theme="nebula"] .quick-action.primary {
+  background: linear-gradient(145deg, #29204f, #191637);
+  border-color: rgba(190, 169, 255, .25);
+}
+.chatter-app[data-theme="nebula"] .quick-action > span,
+.chatter-app[data-theme="nebula"] .home-note-icon {
+  background: rgba(163, 131, 255, .16);
+  color: #c9b4ff;
+}
+.chatter-app[data-theme="nebula"] .mobile-bottom-nav {
+  background: rgba(15, 12, 39, .97);
+  border-color: var(--edge);
+}
+.chatter-app[data-theme="nebula"] .mobile-bottom-nav button {
+  color: #aaa2ce;
+}
+.chatter-app[data-theme="nebula"] .appearance-card,
+.chatter-app[data-theme="nebula"] .appearance-preview-wrap,
+.chatter-app[data-theme="nebula"] .admin-panel,
+.chatter-app[data-theme="nebula"] .admin-metric,
+.chatter-app[data-theme="nebula"] .post-card,
+.chatter-app[data-theme="nebula"] .post-composer,
+.chatter-app[data-theme="nebula"] .profile-dashboard-card,
+.chatter-app[data-theme="nebula"] .home-recent-list,
+.chatter-app[data-theme="nebula"] .home-note,
+.chatter-app[data-theme="nebula"] .create-options button {
+  background-color: var(--surface);
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.chatter-app[data-theme="nebula"] .appearance-options button,
+.chatter-app[data-theme="nebula"] .accent-swatches button {
+  color: #b5add6;
+}
+.chatter-app[data-theme="nebula"] .appearance-options button.selected,
+.chatter-app[data-theme="nebula"] .accent-swatches button.selected {
+  background: var(--mint-dim);
+  border-color: var(--mint);
+  color: var(--ink);
+}
+.chatter-app[data-theme="nebula"] .appearance-heading h1,
+.chatter-app[data-theme="nebula"] .admin-heading h1,
+.chatter-app[data-theme="nebula"] .home-section-heading h2,
+.chatter-app[data-theme="nebula"] .profile-dashboard h1,
+.chatter-app[data-theme="nebula"] .simple-dashboard h1 {
+  color: var(--ink);
+}
+.chatter-app[data-theme="nebula"] .details-popover,
+.chatter-app[data-theme="nebula"] .profile-modal,
+.chatter-app[data-theme="nebula"] .new-chat-modal,
+.chatter-app[data-theme="nebula"] .public-profile-modal,
+.chatter-app[data-theme="nebula"] .chat-wallpaper-modal,
+.chatter-app[data-theme="nebula"] .auth-recovery-modal,
+.chatter-app[data-theme="nebula"] .notification-popover,
+.chatter-app[data-theme="nebula"] .gif-picker-panel,
+.chatter-app[data-theme="nebula"] .sticker-picker-panel,
+.chatter-app[data-theme="nebula"] .emoji-picker-panel {
+  background: #171438;
+  border-color: rgba(198, 183, 255, .2);
+  color: #f3efff;
+}
+.chatter-app[data-theme="nebula"] .profile-fields input,
+.chatter-app[data-theme="nebula"] .profile-fields textarea,
+.chatter-app[data-theme="nebula"] .username-input,
+.chatter-app[data-theme="nebula"] .auth-form input,
+.chatter-app[data-theme="nebula"] .gif-picker-search,
+.chatter-app[data-theme="nebula"] .emoji-picker-search {
+  background: #0f0d2b;
+  border-color: rgba(198, 183, 255, .2);
+  color: #f3efff;
+}
+.chatter-app[data-theme="nebula"] .gif-picker-search input,
+.chatter-app[data-theme="nebula"] .emoji-picker-search input {
+  color: #f3efff;
+}
+.chatter-app[data-theme="nebula"] .admin-user-details,
+.chatter-app[data-theme="nebula"] .admin-search {
+  background: #100e2b;
+}
+.chatter-app[data-theme="nebula"] .appearance-preview {
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(153, 119, 255, .18), transparent 50%),
+    #100e29;
+  color: #f3efff;
+}
+.chatter-app[data-theme="nebula"] .preview-bubble.theirs {
+  background: #29244f;
+  color: #f3efff;
+}
+.chatter-app[data-theme="nebula"] .preview-bubble.mine {
+  background: var(--mint);
+  color: #251744;
+}
+.chatter-app[data-theme="nebula"] .preview-input {
+  border-color: rgba(198, 183, 255, .2);
+  color: #a79acb;
+}
+.appearance-preview[data-theme="nebula"] {
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(153, 119, 255, .18), transparent 50%),
+    #100e29;
+  color: #f3efff;
+}
+.appearance-preview[data-theme="nebula"] .preview-bubble.theirs {
+  background: #29244f;
+  color: #f3efff;
+}
+.appearance-preview[data-theme="nebula"] .preview-bubble.mine,
+.appearance-preview[data-theme="nebula"] .preview-input b {
+  background: var(--mint);
+  color: #251744;
+}
+.chatter-app[data-theme="nebula"] .online-avatar,
+.chatter-app[data-theme="nebula"] .admin-metric > span {
+  background: rgba(163, 131, 255, .16);
+  color: #c9b4ff;
+}
+.chatter-app[data-theme="nebula"] .topbar-brand .brand-symbol {
+  background: #c5a8ff;
+  color: #20163d;
+}
+.chatter-app[data-theme="nebula"] .profile-dashboard-info span,
+.chatter-app[data-theme="nebula"] .post-comments-empty {
+  color: #c2b2f3;
+}
