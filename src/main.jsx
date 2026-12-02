@@ -15,6 +15,7 @@ import InlineVideoPlayer from './InlineVideoPlayer';
 import { getMessageContextMenuPosition } from './messageContextMenu';
 import { SocialPostCard, NotificationCenter, EmojiPicker, StickerPicker, GifPicker, PollCard, PollDraftEditor, renderRichContent } from './SocialFeatures';
 import './styles.css';
+import AIChatbot from './AIChatbot';
 
 const BRAND = 'Chatter';
 const PRODUCTION_AUTH_URL = 'https://chatter22.vercel.app/';
@@ -1670,6 +1671,7 @@ function App() {
     {viewProfile&&<PublicProfileModal profile={viewProfile} onClose={()=>setViewProfile(null)} isOnline={onlineUserIds.has(viewProfile.id)} currentUserId={profile.id}/>}
     {mediaViewer&&<MediaViewer media={mediaViewer} onClose={()=>setMediaViewer(null)}/>}
     {toast&&<div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
+    <AIChatbot user={profile}/>
   </div>;
 }
 

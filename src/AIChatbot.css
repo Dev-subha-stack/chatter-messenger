@@ -1,0 +1,172 @@
+.chatter-ai-launcher {
+  position: fixed;
+  z-index: 1400;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--mint, #a3e6d3) 52%, transparent);
+  border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mint, #a3e6d3) 20%, #13262b), #172b31);
+  color: var(--mint, #a3e6d3);
+  box-shadow: 0 12px 34px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.09);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.chatter-ai-launcher:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(0,0,0,.36); }
+.chatter-ai-launcher.is-open { min-width: 50px; padding: 0 15px; }
+.chatter-ai-launcher-dot { width: 7px; height: 7px; border-radius: 50%; background: #78d7a4; box-shadow: 0 0 0 4px rgba(120,215,164,.12); }
+
+.chatter-ai-panel {
+  position: fixed;
+  z-index: 1399;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 82px));
+  width: min(410px, calc(100vw - 28px));
+  height: min(650px, calc(100dvh - 118px));
+  min-height: 390px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line, rgba(255,255,255,.12));
+  border-radius: 22px;
+  background: var(--panel, #112126);
+  color: var(--text, #edf5f1);
+  box-shadow: 0 28px 90px rgba(0,0,0,.42), 0 4px 18px rgba(0,0,0,.18);
+  animation: chatter-ai-enter .2s ease-out;
+}
+@keyframes chatter-ai-enter { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.chatter-ai-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.1));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--mint, #a3e6d3) 12%, var(--panel, #112126)), var(--panel, #112126) 68%);
+}
+.chatter-ai-brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.chatter-ai-avatar, .chatter-ai-welcome-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--mint, #a3e6d3) 42%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--mint, #a3e6d3) 13%, transparent);
+  color: var(--mint, #a3e6d3);
+}
+.chatter-ai-avatar { width: 38px; height: 38px; }
+.chatter-ai-brand>div:last-child { display: grid; gap: 3px; }
+.chatter-ai-brand strong { color: var(--text, #edf5f1); font-size: 13px; font-weight: 850; }
+.chatter-ai-brand span { display: flex; align-items: center; gap: 6px; color: var(--muted, #91a69e); font-size: 10px; }
+.chatter-ai-brand span i { width: 6px; height: 6px; border-radius: 50%; background: #76d8a1; }
+.chatter-ai-header-actions { display: flex; align-items: center; gap: 4px; }
+.chatter-ai-header-actions button {
+  width: 33px; height: 33px; display: grid; place-items: center;
+  border: 0; border-radius: 9px; background: transparent;
+  color: var(--muted, #91a69e); cursor: pointer;
+}
+.chatter-ai-header-actions button:hover:not(:disabled) { background: rgba(255,255,255,.07); color: var(--text, #edf5f1); }
+.chatter-ai-header-actions button:disabled { opacity: .35; cursor: not-allowed; }
+.chatter-ai-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 15px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mint, #a3e6d3) 28%, transparent) transparent;
+}
+.chatter-ai-welcome { display: flex; flex-direction: column; align-items: flex-start; min-height: 100%; padding: 13px 3px 6px; }
+.chatter-ai-welcome-icon { width: 54px; height: 54px; margin-bottom: 21px; border-radius: 18px; }
+.chatter-ai-eyebrow { color: var(--mint, #a3e6d3); font-size: 9px; font-weight: 850; letter-spacing: .15em; }
+.chatter-ai-welcome h3 { margin: 8px 0 4px; color: var(--text, #edf5f1); font-size: 28px; line-height: 1.15; letter-spacing: -.04em; }
+.chatter-ai-welcome p { margin: 0 0 22px; color: var(--muted, #91a69e); font-size: 12px; line-height: 1.5; }
+.chatter-ai-suggestions { display: grid; width: 100%; gap: 8px; margin-top: auto; }
+.chatter-ai-suggestions button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 11px;
+  padding: 11px 12px; background: var(--surface, rgba(255,255,255,.035));
+  color: var(--text, #edf5f1); font: inherit; font-size: 11px; text-align: left; cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.chatter-ai-suggestions button:hover { border-color: color-mix(in srgb, var(--mint, #a3e6d3) 42%, transparent); background: color-mix(in srgb, var(--mint, #a3e6d3) 7%, transparent); }
+.chatter-ai-suggestions button span { color: var(--mint, #a3e6d3); font-size: 15px; }
+.chatter-ai-message { display: flex; align-items: flex-start; gap: 8px; max-width: 94%; }
+.chatter-ai-message.user { align-self: flex-end; justify-content: flex-end; }
+.chatter-ai-message.assistant { align-self: flex-start; }
+.chatter-ai-message-avatar {
+  width: 25px; height: 25px; flex: 0 0 25px; display: grid; place-items: center;
+  margin-top: 2px; border: 1px solid color-mix(in srgb, var(--mint, #a3e6d3) 32%, transparent);
+  border-radius: 9px; background: color-mix(in srgb, var(--mint, #a3e6d3) 10%, transparent);
+  color: var(--mint, #a3e6d3);
+}
+.chatter-ai-message-content { min-width: 0; display: grid; gap: 5px; }
+.chatter-ai-bubble {
+  padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.08));
+  border-radius: 14px; background: var(--surface, rgba(255,255,255,.045));
+  color: var(--text, #eaf1ee); font-size: 12px; line-height: 1.62;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.chatter-ai-message.user .chatter-ai-bubble {
+  border-color: color-mix(in srgb, var(--mint, #a3e6d3) 28%, transparent);
+  border-bottom-right-radius: 5px;
+  background: color-mix(in srgb, var(--mint, #a3e6d3) 13%, var(--surface, #16272c));
+}
+.chatter-ai-message.assistant .chatter-ai-bubble { border-bottom-left-radius: 5px; }
+.chatter-ai-copy { justify-self: start; display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 2px 4px; background: transparent; color: var(--muted, #91a69e); font-size: 9px; cursor: pointer; }
+.chatter-ai-copy:hover { color: var(--mint, #a3e6d3); }
+.chatter-ai-typing { align-self: flex-start; display: flex; align-items: center; gap: 8px; }
+.chatter-ai-typing>span { display: inline-flex; align-items: center; gap: 3px; padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 12px; background: var(--surface, rgba(255,255,255,.045)); }
+.chatter-ai-typing>span i { width: 5px; height: 5px; border-radius: 50%; background: var(--mint, #a3e6d3); animation: chatter-ai-bounce 1s infinite ease-in-out; }
+.chatter-ai-typing>span i:nth-child(2) { animation-delay: .13s; }
+.chatter-ai-typing>span i:nth-child(3) { animation-delay: .26s; }
+.chatter-ai-typing small { color: var(--muted, #91a69e); font-size: 9px; }
+@keyframes chatter-ai-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .48; } 30% { transform: translateY(-4px); opacity: 1; } }
+.chatter-ai-error { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin: 0 13px 9px; border: 1px solid rgba(225,120,120,.3); border-radius: 9px; padding: 8px 10px; background: rgba(180,65,65,.1); color: #eaa0a0; font-size: 10px; line-height: 1.45; }
+.chatter-ai-error button { flex: 0 0 auto; display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; }
+.chatter-ai-composer {
+  flex: 0 0 auto; display: flex; align-items: flex-end; gap: 8px;
+  margin: 0 12px; padding: 8px; border: 1px solid var(--line, rgba(255,255,255,.13));
+  border-radius: 14px; background: var(--surface, rgba(255,255,255,.045));
+}
+.chatter-ai-composer:focus-within { border-color: color-mix(in srgb, var(--mint, #a3e6d3) 55%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint, #a3e6d3) 8%, transparent); }
+.chatter-ai-composer textarea { flex: 1; min-width: 0; max-height: 110px; min-height: 24px; resize: none; border: 0; outline: 0; background: transparent; color: var(--text, #edf5f1); font: inherit; font-size: 12px; line-height: 1.5; padding: 4px 3px; }
+.chatter-ai-composer textarea::placeholder { color: var(--muted, #91a69e); }
+.chatter-ai-composer textarea:disabled { opacity: .55; }
+.chatter-ai-composer>button { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--mint, #a3e6d3); color: #10201d; cursor: pointer; }
+.chatter-ai-composer>button:disabled { opacity: .35; cursor: not-allowed; }
+.chatter-ai-spin { animation: chatter-ai-rotate .8s linear infinite; }
+@keyframes chatter-ai-rotate { to { transform: rotate(360deg); } }
+.chatter-ai-footer { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 10px; padding: 9px 15px 12px; color: var(--muted, #91a69e); font-size: 9px; }
+.chatter-ai-footer span:first-child { display: inline-flex; align-items: center; gap: 5px; }
+
+@media (max-width: 600px) {
+  .chatter-ai-launcher { right: 14px; bottom: max(82px, calc(env(safe-area-inset-bottom) + 75px)); min-height: 46px; padding: 0 15px; }
+  .chatter-ai-panel {
+    inset: 10px 8px max(138px, calc(env(safe-area-inset-bottom) + 132px));
+    width: auto; height: auto; min-height: 250px;
+    border-radius: 19px;
+  }
+}
+@media (max-width: 380px) {
+  .chatter-ai-panel { inset: 8px 6px max(132px, calc(env(safe-area-inset-bottom) + 126px)); }
+  .chatter-ai-header { padding: 12px; }
+  .chatter-ai-messages { padding: 14px 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chatter-ai-panel, .chatter-ai-typing>span i, .chatter-ai-spin { animation: none !important; }
+  .chatter-ai-launcher { transition: none; }
+}

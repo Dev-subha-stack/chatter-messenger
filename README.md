@@ -54,6 +54,17 @@ Chatter is a mobile-first messaging and social web app built with React, Vite an
 - Row-level security restricts message reactions to chat participants, poll creation to the author of the target post/message, and voting to authenticated users who can access the poll.
 - Poll votes are recorded through the `toggle_chatter_poll_vote` database function, which enforces poll choice rules and close times.
 
+## Chatter AI
+
+Chatter includes an optional AI assistant available from the floating **Chatter AI** button after sign-in.
+
+- AI conversations are saved locally in the current browser/device and can be cleared from the assistant.
+- The assistant only receives the recent messages in its own AI conversation. It does not automatically receive private Chatter DMs, contacts, profiles, community posts or uploaded files.
+- Messages sent to the assistant are processed by OpenAI. Avoid entering passwords, payment details, or other sensitive information.
+- No database migration is required. The assistant uses the authenticated `chatter-ai` Supabase Edge Function.
+- Configure `OPENAI_API_KEY` in **Supabase Dashboard → Edge Functions → Secrets** before the assistant can generate replies. Optionally set `OPENAI_MODEL` to choose another model supported by your OpenAI API project. The default is `gpt-6.2-astra`.
+- Keep the OpenAI API key in Supabase secrets only; never add it to a `VITE_*` variable or commit it to Git.
+
 ## PWA install
 
 Deploy over HTTPS, then use the browser's **Install app** or **Add to Home Screen** action. The app shell can be cached offline; authentication, messages, votes and uploads require a network connection.
