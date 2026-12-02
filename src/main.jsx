@@ -7,7 +7,7 @@ import {
   Plus, Search, Send, Settings, Smile, Sparkles, User, UserPlus, X, Camera, BarChart3,
   Menu, Moon, Sun, CheckCircle2, Lock, Mail, ShieldCheck, Shield, Palette, PanelLeftClose, Home, MessageSquare, PlusCircle, UserCircle, BellRing, ArrowRight, Image, FileText, Eye, EyeOff, Newspaper, Play, Pause, Volume2, VolumeX, Maximize2, CornerDownRight, Trash2, Film, Sticker
 } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { isNeonConfigured, supabase } from './supabase';
 import { AppearanceDashboard, AdminDashboard, DEFAULT_APPEARANCE, APPEARANCE_ACCENTS } from './AppearanceAdmin';
 import { AuthScreen, PasswordRecoveryModal } from './AuthFlow';
 import { compressMediaFile, formatMediaBytes } from './mediaCompressor';
@@ -1029,7 +1029,12 @@ function App() {
         if (!authEventReceived) setSession(data?.session || null);
         const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
         const queryParams = new URLSearchParams(window.location.search);
-        if (hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery') {
+        if (
+          hashParams.get('type') === 'recovery' ||
+          queryParams.get('type') === 'recovery' ||
+          hashParams.has('token') ||
+          queryParams.has('token')
+        ) {
           setShowPasswordRecovery(true);
         }
       } catch (error) {
@@ -1047,7 +1052,24 @@ function App() {
   }, []);
 
   const loadProfile = useCallback(async user => {
-    const base = { id: user.id, display_name: user.user_metadata?.display_name || user.email?.split('@')[0] || 'New member', username: user.user_metadata?.username || user.email?.split('@')[0] || 'new-member', avatar_url: null, banner_url: null, bio: '' };
+    const requestedName = user.user_metadata?.displayName
+      || user.user_metadata?.display_name
+      || user.name
+      || user.email?.split('@')[0]
+      || 'New member';
+    const requestedUsername = String(
+      user.user_metadata?.username || requestedName
+    ).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 16);
+    const usernameBase = requestedUsername.length >= 3 ? requestedUsername : 'member';
+    const uniqueUsername = usernameBase + '_' + String(user.id).replace(/-/g, '').slice(0, 7);
+    const base = {
+      id: user.id,
+      display_name: String(requestedName).slice(0, 32) || 'New member',
+      username: uniqueUsername,
+      avatar_url: null,
+      banner_url: null,
+      bio: '',
+    };
     const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (error) throw error;
     if (data) { setProfile(data); return data; }
@@ -1624,7 +1646,7 @@ function App() {
 
   const signOut = async () => { await supabase.auth.signOut(); setShowProfile(false); setActive(null); setMobileChatOpen(false); };
 
-  if (!isSupabaseConfigured) return <div className="setup-screen"><div className="setup-card"><div className="brand-mark"><MessageCircle size={23} fill="currentColor"/><span>chatter</span><i/></div><span className="eyebrow">ALMOST READY</span><h1>Connect your<br/><em>Supabase project.</em></h1><p>This app is ready for a Supabase backend. Add your project URL and publishable key to the environment file to turn on sign-in, profiles, and live messaging.</p><div className="setup-steps"><div><b>01</b><span>Create a Supabase project</span></div><div><b>02</b><span>Run <code>supabase/schema.sql</code></span></div><div><b>03</b><span>Copy values into <code>.env.local</code></span></div></div><div className="setup-note"><Info size={15}/> Never put your Supabase service-role key in this frontend.</div></div></div>;
+  if (!isNeonConfigured) return <div className="setup-screen"><div className="setup-card"><div className="brand-mark"><MessageCircle size={23} fill="currentColor"/><span>chatter</span><i/></div><span className="eyebrow">ALMOST READY</span><h1>Connect your<br/><em>Supabase project.</em></h1><p>This app is ready for a Supabase backend. Add your project URL and publishable key to the environment file to turn on sign-in, profiles, and live messaging.</p><div className="setup-steps"><div><b>01</b><span>Create a Supabase project</span></div><div><b>02</b><span>Run <code>supabase/schema.sql</code></span></div><div><b>03</b><span>Copy values into <code>.env.local</code></span></div></div><div className="setup-note"><Info size={15}/> Never put your Supabase service-role key in this frontend.</div></div></div>;
   if (authLoading) return <div className="loading-screen"><div className="brand-symbol"><MessageCircle size={18} fill="currentColor"/></div><span>Getting your space ready…</span></div>;
   if (!session) return <AuthScreen/>;
   if (!profile || profile.id !== session.user.id) return <div className="loading-screen"><div className="brand-symbol"><MessageCircle size={18} fill="currentColor"/></div><span>Loading your profile…</span></div>;
