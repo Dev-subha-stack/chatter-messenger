@@ -170,3 +170,26 @@
   .chatter-ai-panel, .chatter-ai-typing>span i, .chatter-ai-spin { animation: none !important; }
   .chatter-ai-launcher { transition: none; }
 }
+
+
+.chatter-ai-brand span i.is-ready { background: #76d8a1; }
+.chatter-ai-model-progress {
+  display: grid;
+  gap: 7px;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line, rgba(255,255,255,.1));
+  background: color-mix(in srgb, var(--mint, #a3e6d3) 5%, var(--panel, #112126));
+}
+.chatter-ai-model-progress>div { display: flex; justify-content: space-between; gap: 10px; color: var(--muted, #91a69e); font-size: 9px; }
+.chatter-ai-model-progress>div b { color: var(--mint, #a3e6d3); font-variant-numeric: tabular-nums; }
+.chatter-ai-model-progress>i { height: 5px; overflow: hidden; border-radius: 99px; background: rgba(145,190,174,.15); }
+.chatter-ai-model-progress>i>span { display: block; height: 100%; border-radius: inherit; background: var(--mint, #a3e6d3); transition: width .2s ease; }
+.chatter-ai-local-note {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%;
+  margin: 0 0 18px; padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--mint, #a3e6d3) 25%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mint, #a3e6d3) 7%, transparent);
+  color: var(--muted, #91a69e); font-size: 10px; line-height: 1.5;
+}
+.chatter-ai-local-note svg { flex: 0 0 auto; margin-top: 1px; color: var(--mint, #a3e6d3); }

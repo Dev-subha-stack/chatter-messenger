@@ -1,16 +1,55 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bot, Check, ChevronDown, Copy, LoaderCircle, MessageCircle,
-  Plus, Send, Sparkles, Trash2, X
+  Send, Sparkles, Trash2, X
 } from 'lucide-react';
-import { supabase } from './supabase';
 import './AIChatbot.css';
+
+const MODEL_ID = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+const SYSTEM_PROMPT = [
+  'You are Chatter AI, a friendly assistant built into the Chatter messaging app.',
+  'Be clear, useful and concise. Match the language used by the person.',
+  'Help with studying, explanations, brainstorming, writing, coding and everyday questions.',
+  'You run locally in the browser and have no live web access. Be honest when unsure or when information may have changed.',
+  'You cannot access Chatter messages, contacts, profiles, posts, files or account data unless the person includes information in this AI conversation.',
+].join(' ');
 
 const welcomePrompts = [
   'Explain a difficult topic in simple words',
   'Help me write or improve something',
   'Brainstorm an app or project idea',
 ];
+
+// A single engine is shared by the assistant component in this browser tab.
+let sharedEngine = null;
+let sharedEnginePromise = null;
+
+async function loadLocalEngine(onProgress) {
+  if (sharedEngine) return sharedEngine;
+  if (!navigator.gpu) {
+    throw new Error('This browser does not support WebGPU. Please try the latest Chrome or Edge on a supported device.');
+  }
+
+  if (!sharedEnginePromise) {
+    sharedEnginePromise = (async () => {
+      const { CreateMLCEngine } = await import('@mlc-ai/web-llm');
+      const engine = await CreateMLCEngine(MODEL_ID, {
+        initProgressCallback: report => {
+          onProgress?.({
+            progress: Math.max(0, Math.min(100, Math.round((Number(report?.progress) || 0) * 100))),
+            text: report?.text || 'Preparing the local model…',
+          });
+        },
+      });
+      sharedEngine = engine;
+      return engine;
+    })().catch(error => {
+      sharedEnginePromise = null;
+      throw error;
+    });
+  }
+  return sharedEnginePromise;
+}
 
 function readHistory(userId) {
   if (!userId || typeof window === 'undefined') return [];
@@ -41,6 +80,9 @@ export default function AIChatbot({ user }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState('');
+  const [engineStatus, setEngineStatus] = useState(sharedEngine ? 'ready' : 'idle');
+  const [modelProgress, setModelProgress] = useState(0);
+  const [progressText, setProgressText] = useState('');
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const activeUserId = user?.id;
@@ -70,7 +112,7 @@ export default function AIChatbot({ user }) {
       inputRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, messages, busy]);
+  }, [open, messages, busy, modelProgress]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -88,46 +130,58 @@ export default function AIChatbot({ user }) {
       setError('Please keep each message under 3,500 characters.');
       return;
     }
-    if (!supabase) {
-      setError('Chatter is not connected to its server right now.');
-      return;
-    }
 
-    const nextMessages = [...messages, { id: makeId(), role: 'user', content: text }];
-    setMessages(nextMessages);
+    const userMessage = { id: makeId(), role: 'user', content: text };
+    const assistantMessage = { id: makeId(), role: 'assistant', content: '' };
+    const nextMessages = [...messages, userMessage];
+    setMessages([...nextMessages, assistantMessage]);
     setDraft('');
     setError('');
     setBusy(true);
 
     try {
-      const payload = nextMessages.slice(-12).map(item => ({
+      setEngineStatus(current => current === 'ready' || sharedEngine ? 'ready' : 'loading');
+      setProgressText(sharedEngine ? 'Local model ready' : 'Downloading and preparing the model…');
+      const engine = await loadLocalEngine(report => {
+        setEngineStatus('loading');
+        setModelProgress(report.progress);
+        setProgressText(report.text);
+      });
+      setEngineStatus('ready');
+      setModelProgress(100);
+      setProgressText('Ready on this device');
+
+      // Keep the prompt compact enough for the model's 4K context window.
+      const context = nextMessages.slice(-8).map(item => ({
         role: item.role,
-        content: item.content,
+        content: item.content.slice(-1600),
       }));
-      const { data, error: invokeError } = await supabase.functions.invoke('chatter-ai', {
-        body: { messages: payload },
+      const stream = await engine.chat.completions.create({
+        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...context],
+        temperature: 0.7,
+        top_p: 0.9,
+        max_tokens: 450,
+        stream: true,
       });
 
-      if (invokeError) {
-        let serverMessage = '';
-        try {
-          const response = invokeError.context;
-          if (response && typeof response.json === 'function') {
-            const body = await response.json();
-            serverMessage = body?.error || '';
-          }
-        } catch {
-          // Use the SDK error message when the response body is not JSON.
+      let reply = '';
+      for await (const chunk of stream) {
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (typeof delta === 'string' && delta) {
+          reply += delta;
+          setMessages(current => current.map(item =>
+            item.id === assistantMessage.id ? { ...item, content: reply } : item
+          ));
         }
-        throw new Error(serverMessage || invokeError.message || 'The AI service could not be reached.');
       }
-      if (data?.error) throw new Error(data.error);
-      if (!data?.reply || typeof data.reply !== 'string') {
-        throw new Error('The AI returned an empty response. Please try again.');
-      }
-      setMessages(current => [...current, { id: makeId(), role: 'assistant', content: data.reply }]);
+      if (!reply.trim()) throw new Error('The local model returned an empty response. Please try again.');
     } catch (sendError) {
-      setError(sendError?.message || 'Something went wrong. Please try again.');
+      setMessages(current => current.filter(item => item.id !== assistantMessage.id));
+      const message = sendError?.message || 'Something went wrong while running the local model.';
+      setError(message.includes('WebGPU') || message.includes('GPU') || message.includes('adapter')
+        ? message + ' Chatter AI needs a compatible GPU and enough available graphics memory.'
+        : message);
+      setEngineStatus(sharedEngine ? 'ready' : 'idle');
     } finally {
       setBusy(false);
       window.setTimeout(() => inputRef.current?.focus(), 40);
@@ -156,6 +210,12 @@ export default function AIChatbot({ user }) {
     sendMessage();
   };
 
+  const statusLabel = engineStatus === 'ready'
+    ? 'Running locally on this device'
+    : engineStatus === 'loading'
+      ? (progressText || 'Preparing local model…')
+      : 'Private, on-device AI';
+
   return (
     <>
       <button
@@ -177,7 +237,7 @@ export default function AIChatbot({ user }) {
               <div className="chatter-ai-avatar"><Sparkles size={18} /></div>
               <div>
                 <strong>Chatter AI</strong>
-                <span><i /> Ready to help</span>
+                <span><i className={engineStatus === 'ready' ? 'is-ready' : ''} />{statusLabel}</span>
               </div>
             </div>
             <div className="chatter-ai-header-actions">
@@ -190,13 +250,24 @@ export default function AIChatbot({ user }) {
             </div>
           </header>
 
+          {engineStatus === 'loading' && (
+            <div className="chatter-ai-model-progress" role="status" aria-live="polite">
+              <div><span>{progressText || 'Preparing the local model…'}</span><b>{modelProgress}%</b></div>
+              <i><span style={{ width: modelProgress + '%' }} /></i>
+            </div>
+          )}
+
           <div className="chatter-ai-messages" ref={scrollRef} aria-live="polite">
             {messages.length === 0 ? (
               <div className="chatter-ai-welcome">
                 <div className="chatter-ai-welcome-icon"><Bot size={26} /></div>
-                <span className="chatter-ai-eyebrow">YOUR AI COMPANION</span>
-                <h3>Hey{user?.user_metadata?.display_name ? ', ' + user.user_metadata.display_name.split(' ')[0] : ''}.</h3>
-                <p>What are we figuring out today?</p>
+                <span className="chatter-ai-eyebrow">YOUR PRIVATE AI COMPANION</span>
+                <h3>Hey{user?.display_name ? ', ' + user.display_name.split(' ')[0] : ''}.</h3>
+                <p>Ask anything. Chatter AI runs on this device, not on an AI server.</p>
+                <div className="chatter-ai-local-note">
+                  <Sparkles size={14} />
+                  <span>No API key or account connection. First use downloads the model; after that it is cached in this browser.</span>
+                </div>
                 <div className="chatter-ai-suggestions">
                   {welcomePrompts.map(prompt => (
                     <button type="button" key={prompt} onClick={() => sendMessage(prompt)} disabled={busy}>{prompt}<span>↗</span></button>
@@ -207,8 +278,8 @@ export default function AIChatbot({ user }) {
               <article className={'chatter-ai-message ' + message.role} key={message.id}>
                 {message.role === 'assistant' && <div className="chatter-ai-message-avatar"><Sparkles size={13} /></div>}
                 <div className="chatter-ai-message-content">
-                  <div className="chatter-ai-bubble">{message.content}</div>
-                  {message.role === 'assistant' && (
+                  <div className="chatter-ai-bubble">{message.content || (busy ? ' ' : '')}</div>
+                  {message.role === 'assistant' && !!message.content && (
                     <button type="button" className="chatter-ai-copy" onClick={() => copyMessage(message)} aria-label="Copy AI response">
                       {copiedId === message.id ? <Check size={12} /> : <Copy size={12} />}
                       {copiedId === message.id ? 'Copied' : 'Copy'}
@@ -221,7 +292,7 @@ export default function AIChatbot({ user }) {
               <div className="chatter-ai-typing">
                 <div className="chatter-ai-message-avatar"><Sparkles size={13} /></div>
                 <span><i /><i /><i /></span>
-                <small>Thinking…</small>
+                <small>{engineStatus === 'loading' ? 'Preparing model…' : 'Thinking…'}</small>
               </div>
             )}
           </div>
@@ -256,7 +327,7 @@ export default function AIChatbot({ user }) {
           </form>
           <footer className="chatter-ai-footer">
             <span><MessageCircle size={11} /> Saved on this device</span>
-            <span>AI can make mistakes</span>
+            <span>No API key · AI can make mistakes</span>
           </footer>
         </section>
       )}

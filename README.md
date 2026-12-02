@@ -56,14 +56,15 @@ Chatter is a mobile-first messaging and social web app built with React, Vite an
 
 ## Chatter AI
 
-Chatter includes an optional AI assistant available from the floating **Chatter AI** button after sign-in.
+Chatter includes a private, on-device AI assistant available from the floating **Chatter AI** button after sign-in.
 
-- AI conversations are saved locally in the current browser/device and can be cleared from the assistant.
-- The assistant only receives the recent messages in its own AI conversation. It does not automatically receive private Chatter DMs, contacts, profiles, community posts or uploaded files.
-- Messages sent to the assistant are processed by OpenAI. Avoid entering passwords, payment details, or other sensitive information.
-- No database migration is required. The assistant uses the authenticated `chatter-ai` Supabase Edge Function.
-- Configure `OPENAI_API_KEY` in **Supabase Dashboard → Edge Functions → Secrets** before the assistant can generate replies. Optionally set `OPENAI_MODEL` to choose another model supported by your OpenAI API project. The default is `gpt-6.2-astra`.
-- Keep the OpenAI API key in Supabase secrets only; never add it to a `VITE_*` variable or commit it to Git.
+- Uses WebLLM with the Qwen2.5 0.5B Instruct model. No OpenAI, Gemini, or other inference API key or paid AI connector is required.
+- Model weights are downloaded from the public model host the first time and cached by the browser. The first download can be large; subsequent visits reuse the browser cache.
+- Chat prompts and responses are processed locally in the browser and are not sent to an AI server. The assistant does not automatically access private Chatter DMs, contacts, profiles, posts, or uploaded files.
+- Chat history is stored locally in the current browser/device and can be cleared from the assistant.
+- Requires a supported WebGPU browser and a compatible GPU with sufficient available graphics memory. A browser/device without WebGPU cannot run this local model.
+- Model responses are smaller and less capable than large hosted AI models. The assistant has no live web browsing.
+- No database migration or Edge Function is required for local inference.
 
 ## PWA install
 
