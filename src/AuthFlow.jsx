@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUp, CheckCircle2, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck, Sparkles, Phone } from 'lucide-react';
-import { supabase } from './supabase';
+import { supabase, neonBetterAuth } from './supabase';
 
 const LAST_EMAIL_KEY = 'chatter-last-email';
 const EMAIL_COOLDOWN_KEY = 'chatter-auth-email-cooldown-until';
@@ -84,7 +84,7 @@ function getFriendlyAuthError(error, mode) {
 
 export function AuthScreen() {
   const [mode, setMode] = useState('login');
-  const [authMethod, setAuthMethod] = useState('phone');
+  const [authMethod, setAuthMethod] = useState('email');
   const [email, setEmail] = useState(() => {
     try { return localStorage.getItem(LAST_EMAIL_KEY) || ''; } catch { return ''; }
   });
@@ -301,7 +301,7 @@ export function AuthScreen() {
           password,
           options: {
             emailRedirectTo: 'https://chatter22.vercel.app/',
-            data: { display_name: name.trim() || cleanedEmail.split('@')[0], username },
+            data: { displayName: name.trim() || cleanedEmail.split('@')[0], display_name: name.trim() || cleanedEmail.split('@')[0], username },
           },
         });
         if (signupError) throw signupError;
@@ -345,7 +345,7 @@ export function AuthScreen() {
         <h1>{mode === 'forgot' ? <>Reset your<br/><em>password.</em></> : mode === 'signup' ? <>Create your<br/><em>Chatter account.</em></> : <>Good conversations<br/><em>start here.</em></>}</h1>
         <p>{mode === 'forgot' ? 'We will email you a secure link to set a new password.' : mode === 'signup' ? (authMethod === 'phone' ? 'Create your account with a verified phone number.' : 'Join your people and start chatting.') : (authMethod === 'phone' ? 'Sign in securely using a one-time SMS code.' : 'Sign in with your email and password.')}</p>
       </div>
-      {mode !== 'forgot' && <div className="auth-method-tabs"><button type="button" className={authMethod === 'phone' ? 'active' : ''} onClick={() => changeAuthMethod('phone')}><Phone size={14}/> Phone OTP</button><button type="button" className={authMethod === 'email' ? 'active' : ''} onClick={() => changeAuthMethod('email')}><Mail size={14}/> Email</button></div>}
+      {mode !== 'forgot' && <div className="auth-method-tabs"><button type="button" className="active" disabled><Mail size={14}/> Email and password</button></div>}
       {mode !== 'forgot' && <div className="auth-tabs"><button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => changeMode('login')}>Sign in</button><button type="button" className={mode === 'signup' ? 'active' : ''} onClick={() => changeMode('signup')}>Create account</button></div>}
       <form onSubmit={submit} className="auth-form">
         {mode === 'signup' && <label>Your name<input value={name} onChange={event => setName(event.target.value)} placeholder="How should people know you?" maxLength={32} required/></label>}
@@ -355,7 +355,7 @@ export function AuthScreen() {
           {phoneCodeSent && <button type="button" className="auth-change-phone" onClick={() => { setPhoneCodeSent(false); setPhoneCode(''); setNotice('Enter the phone number you want to use.'); }}>Change phone number</button>}
         </> : <>
           <label>Email address<div className="input-icon"><Mail size={16}/><input type="email" value={email} onChange={event => saveEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" autoCapitalize="none" spellCheck="false" required/></div></label>
-          {mode !== 'forgot' && <label>Password<div className="input-icon password-input-wrap"><Lock size={16}/><input type={showPassword ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} placeholder={mode === 'login' ? 'Your password' : 'At least 6 characters'} minLength={6} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required/><button type="button" className="auth-password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div></label>}
+          {mode !== 'forgot' && <label>Password<div className="input-icon password-input-wrap"><Lock size={16}/><input type={showPassword ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} placeholder={mode === 'login' ? 'Your password' : 'At least 8 characters'} minLength={mode === 'login' ? 1 : 8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required/><button type="button" className="auth-password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div></label>}
           {mode === 'login' && <div className="auth-link-row"><button type="button" className="auth-inline-link" onClick={() => changeMode('forgot')}>Forgot password?</button></div>}
         </>}
         {error && <div className="form-error auth-feedback" role="alert">{error}</div>}
@@ -368,7 +368,8 @@ export function AuthScreen() {
       {showResend && <div className="auth-resend-panel"><div><b>Need another confirmation email?</b><small>Only request one when the previous link is missing or expired.</small></div><button type="button" className="auth-inline-link" onClick={resendConfirmation} disabled={!canSendEmail}>{resending ? 'Sending…' : cooldownSeconds > 0 ? 'Wait ' + formatCooldown(cooldownSeconds) : 'Resend confirmation'}</button></div>}
       {authMethod === 'phone' && phoneCodeSent && <div className="auth-resend-panel"><div><b>Didn't receive the SMS?</b><small>Check your country code and wait for the resend cooldown.</small></div><button type="button" className="auth-inline-link" onClick={resendPhoneCode} disabled={!canSendPhone}>{resending ? 'Sending…' : phoneCooldownSeconds > 0 ? 'Wait ' + formatCooldown(phoneCooldownSeconds) : 'Resend code'}</button></div>}
       {mode === 'forgot' ? <button type="button" className="auth-back-link" onClick={() => changeMode('login')}><ArrowLeft size={15}/> Back to sign in</button> : <div className="auth-switch-copy">{mode === 'login' ? <>New to Chatter? <button type="button" onClick={() => changeMode('signup')}>Create an account</button></> : <>Already have an account? <button type="button" onClick={() => changeMode('login')}>Sign in instead</button></>}</div>}
-      <div className="auth-foot"><ShieldCheck size={14}/> {authMethod === 'phone' ? 'Your phone number is verified through a one-time SMS code.' : 'Your password is checked securely. We never store it in this browser.'}</div>
+      <div className="auth-foot"><ShieldCheck size={14}/> Your password is handled securely by Neon Auth. We never store it in this browser.</div>
+      <div className="auth-provider-note">Chatter has moved its sign-in to Neon. Existing accounts must use Forgot password once to set a new password; your profile, messages and conversations have been retained.</div>
       {authMethod === 'phone' && <div className="auth-provider-note">SMS verification requires Phone authentication and an SMS provider (such as Twilio) to be enabled in Chatter's Supabase project. Email sign-in remains available for existing accounts.</div>}
       <div className="auth-provider-note">Google sign-in is temporarily unavailable while its provider is disabled in the authentication settings.</div>
     </div>
@@ -390,9 +391,15 @@ export function PasswordRecoveryModal({ onClose, onNotify }) {
     if (password !== confirmPassword) { setError('The passwords do not match.'); return; }
     setBusy(true);
     try {
-      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (!neonBetterAuth) throw new Error('Neon Auth is not configured.');
+      const queryParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const token = queryParams.get('token') || hashParams.get('token');
+      if (!token) throw new Error('The password reset link is missing or expired. Request a new reset email and open its latest link.');
+      const { error: updateError } = await neonBetterAuth.resetPassword({ newPassword: password, token });
       if (updateError) throw updateError;
-      onNotify?.('Password updated successfully.');
+      onNotify?.('Password updated successfully. Sign in with your new Neon password.');
+      await supabase.auth.signOut();
       window.history.replaceState({}, document.title, window.location.pathname);
       onClose();
     } catch (caught) {
