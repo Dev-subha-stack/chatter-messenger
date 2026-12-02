@@ -104,6 +104,13 @@ function createPollingChannel(client, name) {
   return channel;
 }
 
+const legacyPublicStorageUrl = import.meta.env.VITE_SUPABASE_URL;
+const publicStorageUrl = (bucket, path) => {
+  if (!legacyPublicStorageUrl || !path) return null;
+  const encodedPath = String(path).split('/').map(encodeURIComponent).join('/');
+  return `${legacyPublicStorageUrl.replace(/\/$/, '')}/storage/v1/object/public/${encodeURIComponent(bucket)}/${encodedPath}`;
+};
+
 const storageUnavailable = {
   from(bucket) {
     return {
@@ -113,11 +120,15 @@ const storageUnavailable = {
           error: new Error('Neon Object Storage uploads are not connected to Chatter yet. Existing file records remain in the database.'),
         };
       },
-      async createSignedUrl() {
-        return { data: { signedUrl: null }, error: null };
+      async createSignedUrl(path) {
+        const canReadPublicLegacyBucket = bucket === 'profile-media' || bucket === 'custom-emojis';
+        return {
+          data: { signedUrl: canReadPublicLegacyBucket ? publicStorageUrl(bucket, path) : null },
+          error: null,
+        };
       },
-      getPublicUrl() {
-        return { data: { publicUrl: null } };
+      getPublicUrl(path) {
+        return { data: { publicUrl: publicStorageUrl(bucket, path) } };
       },
       async remove() {
         return {
