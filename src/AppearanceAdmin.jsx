@@ -87,8 +87,8 @@ export function AdminDashboard({ onlineUsers, currentUserId, onNotify }) {
     if (quiet) setRefreshing(true); else setLoading(true);
     setError('');
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke('chatter-admin', { body: { action: 'list_users' } });
-      if (invokeError) throw invokeError;
+      const { data, error: adminError } = await supabase.rpc('chatter_admin_list_users');
+      if (adminError) throw adminError;
       if (data?.error) throw new Error(data.error);
       setDashboard(data || { users: [], audit: [], stats: { total: 0, verified: 0, joined_last_7_days: 0 } });
       const [roleResult, assignmentResult] = await Promise.all([
@@ -120,8 +120,8 @@ export function AdminDashboard({ onlineUsers, currentUserId, onNotify }) {
     setDeletingId(user.id);
     setError('');
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke('chatter-admin', { body: { action: 'delete_user', userId: user.id } });
-      if (invokeError) throw invokeError;
+      const { data, error: deleteError } = await supabase.rpc('chatter_admin_delete_user', { p_user_id: user.id });
+      if (deleteError) throw deleteError;
       if (data?.error) throw new Error(data.error);
       setSelectedUser(null);
       onNotify?.(`Deleted ${name}.`);
